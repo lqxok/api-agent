@@ -41,11 +41,13 @@ Remove-Item Env:RUN_LIVE_TESTS
 uv run --frozen api-agent --config configs/sources.example.yaml serve
 ```
 
-打开 [本地工作台](http://127.0.0.1:8765)。可上传 OpenAPI 文件、查看工具参数、选择来源运行任务，以及逐条展开脱敏轨迹。应用仅绑定到 `127.0.0.1`，沿用 CLI 配置中的 HTTPS 域名允许名单。
+打开 [本地工作台](http://127.0.0.1:8765)。可上传 OpenAPI 3.x 或 Swagger 2.0 文件、查看工具参数、选择来源运行任务，以及逐条展开脱敏轨迹。应用仅绑定到 `127.0.0.1`，沿用 CLI 配置中的 HTTPS 域名允许名单。
+
+Swagger 2.0 基础转换支持 Path、Query、Header、JSON Body 及同文档定义引用。文件上传、formData、非 JSON 请求体和复杂认证会得到明确错误。
 
 ## Planned 功能
 
-- Swagger 2.0 基础适配和原生 MCP 接入；
+- 原生 MCP 接入；
 - 包含数据集运行和聚合报告的完整评测入口。
 
 ## 规划架构

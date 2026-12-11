@@ -20,7 +20,7 @@ from api_agent.execution.errors import AgentError
 from api_agent.execution.executor import Executor
 from api_agent.execution.security import URLPolicy
 from api_agent.importers.loader import parse_spec
-from api_agent.importers.openapi import prepare_source
+from api_agent.importers.source import prepare_document
 from api_agent.observability.redaction import redact
 from api_agent.observability.trace import TraceWriter, read_trace
 from api_agent.registry.registry import Registry
@@ -75,6 +75,7 @@ def make_app(
     async def sources(_: Request) -> Response:
         return JSONResponse([{
             "id": source.source_id, "sha256": source.document_hash, "tool_count": len(source.tools),
+            "warnings": source.warnings,
         } for source in registry.sources()])
 
     async def tools(_: Request) -> Response:
@@ -98,12 +99,15 @@ def make_app(
             not isinstance(include, list) or not all(isinstance(item, str) for item in include)
         ):
             raise AgentError("invalid_request", "Expected a list of operation IDs.")
-        imported = await prepare_source(
+        imported = await prepare_document(
             await asyncio.to_thread(parse_spec, raw), source_id, policy,
             base_url=base_url or None, include=set(include) if include is not None else None,
         )
         changed = registry.register(imported)
-        return JSONResponse({"id": source_id, "tool_count": len(imported.tools), "changed": changed})
+        return JSONResponse({
+            "id": source_id, "tool_count": len(imported.tools), "changed": changed,
+            "warnings": imported.warnings,
+        })
 
     async def run(request: Request) -> Response:
         body = await _body(request, 20_000)

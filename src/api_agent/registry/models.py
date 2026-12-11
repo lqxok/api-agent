@@ -50,3 +50,4 @@ class Source:
     spec: dict[str, Any]
     base_url: str
     tools: tuple[ToolSpec, ...]
+    warnings: tuple[str, ...] = ()

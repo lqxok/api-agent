@@ -58,7 +58,8 @@ def parse_spec(payload: bytes | bytearray) -> dict[str, Any]:
     """Decode a bounded byte payload using the same rules for files and uploads."""
     try:
         decoded = payload.decode("utf-8-sig")
-        if decoded.lstrip().startswith("{"):
+        is_json = decoded.lstrip().startswith("{")
+        if is_json:
             spec = json.loads(decoded)
         else:
             # JSON Schema semantics require a tree. Disallow YAML alias expansion.
@@ -68,7 +69,7 @@ def parse_spec(payload: bytes | bytearray) -> dict[str, Any]:
         if not isinstance(spec, dict):
             raise AgentError("invalid_spec", "The specification root must be an object.")
         # Reject non-JSON YAML scalars, NaN and unreasonably deep documents before use.
-        json.dumps(spec, allow_nan=False)
-        return spec
+        checked = json.dumps(spec, allow_nan=False)
+        return spec if is_json else json.loads(checked)
     except (UnicodeError, ValueError, yaml.YAMLError, TypeError, RecursionError):
         raise AgentError("invalid_spec", "Specification must be valid UTF-8 JSON or YAML.") from None

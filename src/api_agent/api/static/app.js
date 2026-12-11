@@ -64,9 +64,10 @@ byId("import-form").addEventListener("submit", async (event) => {
       base_url: byId("base-url").value || undefined,
       include: operations.length ? operations : undefined,
     });
-    write("import-status", result.changed
+    const message = result.changed
       ? "Imported " + result.tool_count + " tools."
-      : "This source is already registered.");
+      : "This source is already registered.";
+    write("import-status", [message, ...result.warnings].join(" "));
     await refresh();
   } catch (error) {
     write("import-status", error.message);

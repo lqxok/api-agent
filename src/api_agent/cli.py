@@ -15,7 +15,7 @@ from api_agent.execution.errors import AgentError
 from api_agent.execution.executor import Executor
 from api_agent.execution.security import URLPolicy
 from api_agent.importers.loader import load_spec
-from api_agent.importers.openapi import prepare_source
+from api_agent.importers.source import prepare_document
 from api_agent.observability.redaction import redact
 from api_agent.observability.trace import TraceWriter
 from api_agent.registry.registry import Registry
@@ -49,7 +49,7 @@ async def load_catalog(config: Path, *, trace: TraceWriter | None = None) -> tup
         try:
             spec = await load_spec(spec_path, policy, root=config.parent.resolve(), max_bytes=limit)
             fetched = perf_counter()
-            imported = await prepare_source(
+            imported = await prepare_document(
                 spec, source["id"], policy, base_url=source.get("base_url"),
                 include=set(include) if include is not None else None,
             )
@@ -73,6 +73,7 @@ async def _main(args: argparse.Namespace) -> int:
         registry, _ = await load_catalog(config)
         print(json.dumps([{
             "source": source.source_id,
+            "warnings": source.warnings,
             "tools": [{"name": tool.name, "model_compatible": tool.model_compatible,
                        "warnings": tool.warnings} for tool in source.tools],
         } for source in registry.sources()], ensure_ascii=False, indent=2))
