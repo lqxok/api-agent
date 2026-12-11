@@ -1,0 +1,63 @@
+openapi: 3.0.3
+info:
+  title: GitHub video project discovery
+  version: '1'
+  description: A minimal read-only contract for two public GitHub REST endpoints.
+  contact:
+    url: https://docs.github.com/en/rest/search/search#search-repositories
+servers:
+  - url: https://api.github.com
+paths:
+  /search/repositories:
+    get:
+      operationId: search_projects
+      description: Search public GitHub repositories using GitHub search qualifiers.
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string, minLength: 1}}
+        - {name: sort, in: query, schema: {type: string, enum: [stars, forks, updated]}}
+        - {name: order, in: query, schema: {type: string, enum: [asc, desc]}}
+        - {name: per_page, in: query, schema: {type: integer, minimum: 1, maximum: 5}}
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: {type: string}
+                        full_name: {type: string}
+                        owner:
+                          type: object
+                          properties:
+                            login: {type: string}
+  /repos/{owner}/{repo}:
+    get:
+      operationId: get_project
+      description: Read details of a public GitHub repository identified by owner and repository name.
+      parameters:
+        - {name: owner, in: path, required: true, schema: {type: string}}
+        - {name: repo, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Repository details
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [full_name]
+                properties:
+                  full_name: {type: string}
+                  html_url: {type: string}
+                  stargazers_count: {type: integer}
+                  license:
+                    type: object
+                    nullable: true
+                    properties:
+                      spdx_id: {type: string, nullable: true}

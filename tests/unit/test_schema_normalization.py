@@ -16,11 +16,20 @@ def test_model_schema_retains_required_constraints_and_does_not_mutate_execution
     assert projection["additionalProperties"] is False
     assert warnings == ("model schema omitted format",)
     assert schema["properties"]["id"] == {"$ref": "#/$defs/Identifier"}
-    validate_arguments(schema, {"id": "ok"})
+    validate_arguments(schema, {"id": "a13f6664-9441-42b4-8d83-2fd4f9d60d53"})
     with pytest.raises(AgentError, match="missing required fields: id"):
         validate_arguments(schema, {})
     with pytest.raises(AgentError, match="minLength"):
         validate_arguments(schema, {"id": "a"})
+    with pytest.raises(AgentError, match="format"):
+        validate_arguments(schema, {"id": "not-a-uuid"})
+
+
+def test_validation_rejects_undeclared_top_level_arguments():
+    schema = {"type": "object", "properties": {"known": {"type": "string"}}}
+    with pytest.raises(AgentError, match="undeclared"):
+        validate_arguments(schema, {"url": "https://example.org"})
+    validate_arguments({**schema, "additionalProperties": True}, {"custom": "value"})
 
 
 def test_recursive_models_are_not_exposed():

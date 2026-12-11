@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from time import perf_counter
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 
 import httpx2
@@ -115,6 +115,7 @@ class Executor:
             if (
                 sent or f"{target.scheme}://{target.netloc}" != binding.origin
                 or request.method != binding.method or not route.fullmatch(target.path)
+                or not _safe_path(target.path)
             ):
                 error = AgentError("policy_denied", "Outbound request does not match its registered route.")
                 raise error
@@ -221,3 +222,18 @@ class Executor:
             raise
         except Exception:
             raise AgentError("mcp_tool_failed", "Native MCP tool could not complete the request.") from None
+
+
+def _safe_path(path: str) -> bool:
+    """Reject decoded separators, dot segments or controls inside route segments."""
+    for segment in path.split("/"):
+        for _ in range(5):
+            if segment in {".", ".."} or any(c in "/\\" or ord(c) < 32 or ord(c) == 127 for c in segment):
+                return False
+            decoded = unquote(segment)
+            if decoded == segment:
+                break
+            segment = decoded
+        else:
+            return False
+    return True

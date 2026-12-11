@@ -92,7 +92,10 @@ def make_app(
             raise AgentError("invalid_request", "Select a source ID and a local YAML or JSON file.")
         if base_url is not None and not isinstance(base_url, str):
             raise AgentError("invalid_request", "Base URL must be text.")
-        raw = document.encode("utf-8")
+        try:
+            raw = document.encode("utf-8")
+        except UnicodeError:
+            raise AgentError("invalid_spec", "Specification contains invalid Unicode.") from None
         if len(raw) > 10 * 1024**2:
             raise AgentError("spec_too_large", "Specification exceeds the upload limit.")
         include = body.get("include")

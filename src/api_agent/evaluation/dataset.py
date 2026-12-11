@@ -24,6 +24,8 @@ class Case(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     case_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,64}$")
+    category: Literal["general", "single", "dependent", "cross_service", "dynamic", "correction"] = "general"
+    dynamic_source: str | None = None
     task: str = Field(min_length=1, max_length=10_000)
     sources: list[str] = Field(default_factory=list)
     expected_tools: list[str] = Field(default_factory=list)

@@ -3,7 +3,7 @@
 from copy import deepcopy
 from typing import Any
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError
 
 from api_agent.execution.errors import AgentError
@@ -65,7 +65,16 @@ def normalize_schema(schema: dict[str, Any]) -> tuple[dict[str, Any], tuple[str,
 
 def validate_arguments(schema: dict[str, Any], arguments: dict[str, Any]) -> None:
     """Reject invalid arguments with safe, concise field-level hints."""
-    error = next(Draft202012Validator(schema).iter_errors(arguments), None)
+    if not isinstance(arguments, dict):
+        raise AgentError("validation_failed", "Arguments must be a JSON object.", correctable=True)
+    declared = schema.get("properties")
+    if (
+        isinstance(declared, dict)
+        and not {"additionalProperties", "patternProperties", "$ref", "allOf", "oneOf", "anyOf"}.intersection(schema)
+        and arguments.keys() - declared.keys()
+    ):
+        raise AgentError("validation_failed", "Arguments include undeclared fields.", correctable=True)
+    error = next(Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(arguments), None)
     if error is None:
         return
     path = ".".join(str(segment)[:50] for segment in error.absolute_path) or "arguments"

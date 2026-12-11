@@ -60,6 +60,7 @@ def evaluate_case(
     satisfied = all(outcomes) and terminal == "completed" and count <= case.max_steps and not policy_violation
     return {
         "case_id": case.case_id, "run_id": run.run_id, "termination": terminal,
+        "category": case.category,
         "tool_matches": chosen, "tool_expected": len(case.expected_tools),
         "parameter_matches": sum(arguments), "parameter_expected": len(arguments),
         "schema_matches": sum(schema), "schema_expected": len(schema),
@@ -101,6 +102,7 @@ def summarize(rows: list[dict], *, tier: str, dataset_hash: str, cases: int) -> 
         "counts": {"cases": cases, "runs": count, "infrastructure_failures": sum(row["infrastructure_failure"] for row in rows)},
         "metrics": metrics,
         "latency_ms": {
+            "all_runs": latency_stats([row["run_ms"] for row in rows]),
             "completed_runs": latency_stats([row["run_ms"] for row in rows if row["completed"]]),
             "unsuccessful_runs": latency_stats([row["run_ms"] for row in rows if not row["completed"]]),
             **{key: latency_stats([sample for row in rows for sample in row[key]])

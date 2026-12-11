@@ -6,11 +6,17 @@ import httpx2
 import pytest
 
 from api_agent.execution.errors import AgentError
-from api_agent.execution.executor import Executor
+from api_agent.execution.executor import Executor, _safe_path
 from api_agent.execution.security import URLPolicy
 from api_agent.importers.openapi import prepare_source
 
 BASE = "http://127.0.0.1:8002"
+
+
+@pytest.mark.parametrize("path", ["/items/%2e%2e", "/items/a%252fb", "/items/a%5Cb", "/items/%00"])
+def test_route_policy_rejects_ambiguous_decoding(path):
+    assert not _safe_path(path)
+    assert _safe_path("/items/north%20wind")
 
 
 async def build():

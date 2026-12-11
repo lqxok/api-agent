@@ -11,6 +11,7 @@ from uuid import uuid4
 from api_agent.adapters.deepseek import deepseek_model
 from api_agent.adapters.native_mcp import prepare_native_mcp
 from api_agent.agent.graph import Agent
+from api_agent.agent.state import RunResult
 from api_agent.config import Settings
 from api_agent.evaluation.dataset import load_cases
 from api_agent.evaluation.suite import (
@@ -112,22 +113,54 @@ async def _evaluate(args: argparse.Namespace) -> int:
         if args.run_id or not settings.run_live_tests or not args.config:
             raise AgentError("invalid_eval", "Live evaluation requires config, RUN_LIVE_TESTS=1 and no replay IDs.")
         selected = args.case or list(cases)
-        if len(selected) > 8 or any(case_id not in cases for case_id in selected):
-            raise AgentError("invalid_eval", "Choose up to eight known cases for one Live evaluation.")
+        if len(selected) > 30 or len(set(selected)) != len(selected) or any(case_id not in cases for case_id in selected):
+            raise AgentError("invalid_eval", "Choose up to 30 distinct case IDs for one Live evaluation.")
         model = deepseek_model(settings)
         traces = TraceWriter(directory, secrets=(settings.deepseek_api_key.get_secret_value(),))
         registry, policy = await load_catalog(Path(args.config).resolve(), trace=traces)
-        for case_id in selected:
+        catalog = {source.source_id: source for source in registry.sources()}
+        slot = asyncio.Semaphore(3)
+
+        async def run_case(case_id: str) -> dict:
+            async with slot:
+                return await run_one(case_id)
+
+        async def run_one(case_id: str) -> dict:
             case = cases[case_id]
             filters = set(case.sources) if case.sources else None
-            snapshot = registry.snapshot(filters)
+            active = registry if not case.dynamic_source else Registry()
+            agent = Agent(active, Executor(policy), model, max_steps=case.max_steps, trace=traces)
+            registration = None
+            snapshot = {}
+            started = perf_counter()
+            try:
+                if case.dynamic_source:
+                    wanted = filters or set(catalog)
+                    if not wanted.issubset(catalog) or case.dynamic_source not in wanted:
+                        raise AgentError("invalid_eval", "Dynamic benchmark source is missing from the catalog.")
+                    for source_id in sorted(wanted - {case.dynamic_source}):
+                        active.register(catalog[source_id])
+                    before = sorted(active.snapshot())
+                    active.register(catalog[case.dynamic_source])
+                    after = sorted(active.snapshot())
+                    registration = {"source": case.dynamic_source, "before": before, "after": after}
+                snapshot = active.snapshot(filters)
+                outcome = await agent.run(case.task, source_ids=filters)
+            except AgentError as error:
+                run_id = str(uuid4())
+                latency = (perf_counter() - started) * 1000
+                traces.write(run_id, "run_started", case_id=case_id, model=settings.deepseek_model)
+                traces.write(run_id, "run_completed", termination=error.code, latency_ms=latency)
+                outcome = RunResult(run_id, error.code, "", (), latency)
             schemas = {name: {"execution": tool.execution_schema, "model": tool.model_schema}
                        for name, (tool, _) in snapshot.items()}
-            outcome = await Agent(
-                registry, Executor(policy), model, max_steps=case.max_steps, trace=traces,
-            ).run(case.task, source_ids=filters)
             events = read_trace(traces.path_for(outcome.run_id))
-            rows.append(evaluate_case(case, outcome, events=events, schemas=schemas))
+            score = evaluate_case(case, outcome, events=events, schemas=schemas)
+            if registration is not None:
+                score["registration"] = registration
+            return score
+
+        rows = await asyncio.gather(*(run_case(case_id) for case_id in selected))
         tier = "live"
     else:
         tier = args.tier
