@@ -1,0 +1,86 @@
+"""Local command line for loading OpenAPI sources and running an agent task."""
+
+import argparse
+import asyncio
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+from api_agent.adapters.deepseek import deepseek_model
+from api_agent.agent.graph import Agent
+from api_agent.config import Settings
+from api_agent.execution.errors import AgentError
+from api_agent.execution.executor import Executor
+from api_agent.execution.security import URLPolicy
+from api_agent.importers.loader import load_spec
+from api_agent.importers.openapi import prepare_source
+from api_agent.registry.registry import Registry
+
+
+async def load_catalog(config: Path) -> tuple[Registry, URLPolicy]:
+    """Build a catalog from operator-selected sources and exact HTTPS hosts."""
+    settings = await load_spec(config, URLPolicy(), root=config.parent.resolve())
+    hosts = settings.get("allowed_hosts", [])
+    sources = settings.get("sources")
+    if not isinstance(hosts, list) or not all(isinstance(host, str) for host in hosts):
+        raise AgentError("invalid_config", "allowed_hosts must be a list of host names.")
+    if not isinstance(sources, list) or not sources:
+        raise AgentError("invalid_config", "Configure at least one source.")
+    policy = URLPolicy(frozenset(host.strip().lower() for host in hosts))
+    registry = Registry()
+    for source in sources:
+        if not isinstance(source, dict) or not all(isinstance(source.get(key), str) for key in ("id", "spec")):
+            raise AgentError("invalid_config", "Each source needs an id and spec.")
+        include = source.get("include")
+        if include is not None and (
+            not isinstance(include, list) or not all(isinstance(item, str) for item in include)
+        ):
+            raise AgentError("invalid_config", "include must be a list of operation IDs.")
+        spec_path = source["spec"]
+        spec = await load_spec(spec_path, policy, root=config.parent.resolve())
+        registry.register(await prepare_source(
+            spec, source["id"], policy, base_url=source.get("base_url"),
+            include=set(include) if include is not None else None,
+        ))
+    return registry, policy
+
+
+async def _main(args: argparse.Namespace) -> int:
+    registry, policy = await load_catalog(Path(args.config).resolve())
+    if args.command == "catalog":
+        print(json.dumps([{
+            "source": source.source_id,
+            "tools": [{"name": tool.name, "model_compatible": tool.model_compatible,
+                       "warnings": tool.warnings} for tool in source.tools],
+        } for source in registry.sources()], ensure_ascii=False, indent=2))
+        return 0
+    agent = Agent(registry, Executor(policy), deepseek_model(Settings()))
+    result = await agent.run(args.task, source_ids=set(args.source) if args.source else None)
+    print(json.dumps(asdict(result), ensure_ascii=False, indent=2, default=str))
+    return 0 if result.termination == "completed" else 1
+
+
+def main() -> int:
+    """Parse a catalog or run command and return its process exit status."""
+    parser = argparse.ArgumentParser(prog="api-agent")
+    parser.add_argument("--config", required=True)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("catalog")
+    run = commands.add_parser("run")
+    run.add_argument("task")
+    run.add_argument("--source", action="append")
+    try:
+        return asyncio.run(_main(parser.parse_args()))
+    except AgentError as error:
+        parser.exit(2, f"{error.code}: {error}\n")
+    except ValueError as error:
+        # Configuration validation errors can contain input values.
+        if str(error).startswith("Set DEEPSEEK_"):
+            parser.exit(2, f"{error}\n")
+        parser.exit(2, "Invalid project configuration.\n")
+    except KeyboardInterrupt:
+        parser.exit(130, "Run cancelled.\n")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

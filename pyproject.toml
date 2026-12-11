@@ -30,6 +30,9 @@ dev = [
     "ruff==0.15.12",
 ]
 
+[project.scripts]
+api-agent = "api_agent.cli:main"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/api_agent"]
 dev-mode-exact = true
