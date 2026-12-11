@@ -13,10 +13,12 @@ import httpx2
 
 from api_agent.adapters.fastmcp import openapi_server
 from api_agent.adapters.mcp import mcp_tools
+from api_agent.adapters.native_mcp import native_client
 from api_agent.execution.errors import AgentError
 from api_agent.execution.security import URLPolicy
 from api_agent.execution.validation import validate_arguments
-from api_agent.registry.models import Source, ToolSpec
+from api_agent.importers.openapi import fingerprint
+from api_agent.registry.models import MCPConnection, OpenAPIBinding, Source, ToolSpec
 
 
 @dataclass(frozen=True)
@@ -24,7 +26,7 @@ class ToolResult:
     """Parsed result and safe request metadata."""
 
     content: Any
-    status_code: int
+    status_code: int | None
     latency_ms: float
 
 
@@ -86,8 +88,17 @@ class Executor:
         self, tool: ToolSpec, source: Source, arguments: dict[str, Any], *, call_id: str | None = None,
     ) -> ToolResult:
         """Call one tool, preserving its method, origin and exact registered route shape."""
+        if not tool.model_compatible:
+            raise AgentError("policy_denied", "Tool has no safe model schema.")
         validate_arguments(tool.execution_schema, arguments)
         binding = tool.binding
+        if not isinstance(binding, OpenAPIBinding):
+            if source.mcp_connection is None:
+                raise AgentError("invalid_config", "Missing MCP connection settings.")
+            return await self._invoke_mcp(
+                source.mcp_connection, binding.component_name, arguments,
+                schema_hash=tool.schema_hash, call_id=call_id,
+            )
         path_template = urlsplit(source.base_url).path.rstrip("/") + binding.path
         parts = re.split(r"\{[^{}]+\}", path_template)
         route = re.compile("[^/]+".join(re.escape(part) for part in parts))
@@ -140,7 +151,8 @@ class Executor:
         started = perf_counter()
         names = {
             item.binding.operation_id: item.binding.component_name
-            for item in source.tools if item.binding.operation_id is not None
+            for item in source.tools
+            if isinstance(item.binding, OpenAPIBinding) and item.binding.operation_id is not None
         }
         try:
             async with asyncio.timeout(self.timeout), self.policy.http_client(
@@ -181,3 +193,30 @@ class Executor:
             if transport.failure is not None:
                 raise transport.failure from None
             raise AgentError("tool_failed", "FastMCP could not complete the request.") from None
+
+    async def _invoke_mcp(
+        self, connection: MCPConnection, name: str, arguments: dict[str, Any],
+        *, schema_hash: str, call_id: str | None,
+    ) -> ToolResult:
+        started = perf_counter()
+        try:
+            async with asyncio.timeout(self.timeout), mcp_tools(native_client(connection, self.policy)) as tools:
+                tool = next(item for item in tools if item.name == name)
+                if not isinstance(tool.args_schema, dict) or fingerprint(tool.args_schema) != schema_hash:
+                    raise AgentError("mcp_schema_changed", "Reimport the MCP source because its tool schema changed.")
+                result = await tool.ainvoke({
+                    "type": "tool_call", "name": name, "args": arguments, "id": call_id or str(uuid4()),
+                })
+                if result.status != "success":
+                    raise AgentError("mcp_tool_failed", "Native MCP tool reported a failure.")
+                content = (
+                    result.artifact["structured_content"]
+                    if result.artifact and "structured_content" in result.artifact else result.content
+                )
+                return ToolResult(content, None, (perf_counter() - started) * 1000)
+        except TimeoutError:
+            raise AgentError("tool_timeout", "Native MCP tool exceeded its time budget.") from None
+        except AgentError:
+            raise
+        except Exception:
+            raise AgentError("mcp_tool_failed", "Native MCP tool could not complete the request.") from None

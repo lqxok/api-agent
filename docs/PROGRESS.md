@@ -4,7 +4,7 @@
 
 ## 1. 当前状态
 
-阶段：**Web 工作台和 Swagger 2.0 基础适配通过，进入原生 MCP 接入。**
+阶段：**原生 MCP 已通过，进入完整评测入口。**
 
 DeepSeek Live 冒烟已通过。Stage 1 支持受信目录和允许名单 URL 的 OpenAPI 3.0/3.1 导入、模型 Schema 投影与完整执行 Schema、来源筛选、原子替换和隔离快照。
 
@@ -29,6 +29,7 @@ DeepSeek Live 冒烟已通过。Stage 1 支持受信目录和允许名单 URL �
 - [x] 在同一 Agent 实例创建之后，向 Registry 新增天气源。模型把地理编码 API 的经纬度传给新注册的预报 API 并获得真实结果。首轮 pilot 的工具选择 2/2、参数 4/4、Schema 断言 5/5。每轮各自产生可追溯报告，数据规模不足以作排名或稳定性能推断。
 - [x] 本地 Web 工作台支持上传规范、选择来源、执行任务和展开轨迹。ASGI 集成测试覆盖完整操作链、跨站 POST 拒绝和非法 Host 拒绝。全量非 Live 44 项通过。
 - [x] Swagger 2.0 JSON 子集已接入 CLI 和工作台。Mock 测试验证 basePath、Path、重复 Query、Header、带本地引用的 JSON Body。formData/file 明确拒绝，非 Live 46 项通过。
+- [x] 原生 MCP 接入同一 Registry 和执行器。受信 Python stdio 与真实本机 Streamable HTTP 各通过 1 项；全量非 Live 48 项通过。MCP 工具重连后校验 Schema 漂移，远程 transport 拒绝重定向。
 
 ## 3. 关键技术决策
 
@@ -87,8 +88,8 @@ Windows 中文路径下，普通 editable `.pth` 未能加载项目包。Stage 0
 | Stage 4：Trace/纠错 | 通过 | 非 Live 40 passed，两步 DeepSeek Live 复测 1 passed | `21f2bcb` |
 | Stage 5：P0 Live/评测 | 通过 | 非 Live 43 passed，覆盖率 78%；Live 5 passed | `mvp-p0` |
 | Stage 6a：Web 工作台 | 通过 | 非 Live 44 passed | `2f99c0c` |
-| Stage 6b：Swagger 2.0 | 通过 | 非 Live 46 passed | `stage-6b: add basic Swagger 2.0 conversion` |
-| Stage 6c：原生 MCP | Not started | Not run | Not created |
+| Stage 6b：Swagger 2.0 | 通过 | 非 Live 46 passed | `fc0d10a` |
+| Stage 6c：原生 MCP | 通过 | stdio 和 Streamable HTTP 各 1 项，非 Live 48 passed | `stage-6c: add trusted native MCP sources` |
 | Stage 6d：完整评测入口 | Not started | Not run | Not created |
 
 ## 8. 真实性声明

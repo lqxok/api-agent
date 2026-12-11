@@ -76,6 +76,7 @@ def make_app(
         return JSONResponse([{
             "id": source.source_id, "sha256": source.document_hash, "tool_count": len(source.tools),
             "warnings": source.warnings,
+            "source_type": "mcp" if source.mcp_connection else "openapi",
         } for source in registry.sources()])
 
     async def tools(_: Request) -> Response:

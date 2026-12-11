@@ -9,6 +9,7 @@ from time import perf_counter
 from uuid import uuid4
 
 from api_agent.adapters.deepseek import deepseek_model
+from api_agent.adapters.native_mcp import prepare_native_mcp
 from api_agent.agent.graph import Agent
 from api_agent.config import Settings
 from api_agent.execution.errors import AgentError
@@ -18,6 +19,7 @@ from api_agent.importers.loader import load_spec
 from api_agent.importers.source import prepare_document
 from api_agent.observability.redaction import redact
 from api_agent.observability.trace import TraceWriter
+from api_agent.registry.models import MCPConnection
 from api_agent.registry.registry import Registry
 
 
@@ -25,10 +27,11 @@ async def load_catalog(config: Path, *, trace: TraceWriter | None = None) -> tup
     """Build a catalog from operator-selected sources and exact HTTPS hosts."""
     settings = await load_spec(config, URLPolicy(), root=config.parent.resolve())
     hosts = settings.get("allowed_hosts", [])
-    sources = settings.get("sources")
+    sources = settings.get("sources", [])
+    mcp_sources = settings.get("mcp_sources", [])
     if not isinstance(hosts, list) or not all(isinstance(host, str) for host in hosts):
         raise AgentError("invalid_config", "allowed_hosts must be a list of host names.")
-    if not isinstance(sources, list) or not sources:
+    if not isinstance(sources, list) or not isinstance(mcp_sources, list) or not (sources or mcp_sources):
         raise AgentError("invalid_config", "Configure at least one source.")
     policy = URLPolicy(frozenset(host.strip().lower() for host in hosts))
     registry = Registry()
@@ -64,6 +67,31 @@ async def load_catalog(config: Path, *, trace: TraceWriter | None = None) -> tup
                 source_hash=imported.document_hash, tool_count=len(imported.tools),
                 spec_fetch_ms=(fetched - started) * 1000, spec_convert_ms=(perf_counter() - fetched) * 1000,
             )
+    for entry in mcp_sources:
+        if not isinstance(entry, dict) or not isinstance(entry.get("id"), str):
+            raise AgentError("invalid_config", "Every MCP source needs a source ID.")
+        include = entry.get("include")
+        if not isinstance(include, list) or not all(isinstance(item, str) for item in include):
+            raise AgentError("invalid_config", "Every MCP source needs an explicit list of approved tools.")
+        if entry.get("transport") == "stdio" and isinstance(entry.get("script"), str):
+            try:
+                script = (config.parent / entry["script"]).resolve(strict=True)
+            except OSError:
+                raise AgentError("invalid_config", "The selected MCP script is unavailable.") from None
+            if not script.is_relative_to(config.parent) or script.suffix.lower() != ".py" or not script.is_file():
+                raise AgentError("policy_denied", "MCP needs a trusted Python script in the config directory.")
+            connection = MCPConnection(script=script)
+        elif entry.get("transport") == "streamable_http" and isinstance(entry.get("url"), str):
+            connection = MCPConnection(endpoint=entry["url"])
+        else:
+            raise AgentError("invalid_config", "MCP transport must be stdio or streamable_http.")
+        imported = await prepare_native_mcp(connection, entry["id"], policy, include=set(include))
+        registry.register(imported)
+        if trace:
+            trace.write(
+                str(uuid4()), "import_completed", source=imported.source_id,
+                source_type="mcp", source_hash=imported.document_hash, tool_count=len(imported.tools),
+            )
     return registry, policy
 
 
@@ -73,6 +101,7 @@ async def _main(args: argparse.Namespace) -> int:
         registry, _ = await load_catalog(config)
         print(json.dumps([{
             "source": source.source_id,
+            "source_type": "mcp" if source.mcp_connection else "openapi",
             "warnings": source.warnings,
             "tools": [{"name": tool.name, "model_compatible": tool.model_compatible,
                        "warnings": tool.warnings} for tool in source.tools],

@@ -45,9 +45,14 @@ uv run --frozen api-agent --config configs/sources.example.yaml serve
 
 Swagger 2.0 基础转换支持 Path、Query、Header、JSON Body 及同文档定义引用。文件上传、formData、非 JSON 请求体和复杂认证会得到明确错误。
 
+原生 MCP 通过受信配置中的 `mcp_sources` 注册。`stdio` 仅启动配置目录内显式指定的 Python 脚本，`streamable_http` 仅连接允许名单中的固定端点。每个来源必须填 `include` 工具清单。可用以下命令验证仓库自带的 stdio 示例：
+
+```powershell
+uv run --frozen api-agent --config tests/fixtures/mcp/config.example.yaml catalog
+```
+
 ## Planned 功能
 
-- 原生 MCP 接入；
 - 包含数据集运行和聚合报告的完整评测入口。
 
 ## 规划架构

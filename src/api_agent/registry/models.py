@@ -1,7 +1,8 @@
 """Catalog records shared by importers, the registry and the executor."""
 
 from dataclasses import dataclass
-from typing import Any
+from pathlib import Path
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -10,11 +11,31 @@ class OpenAPIBinding(BaseModel):
     """Executable identity of one curated OpenAPI operation."""
 
     model_config = ConfigDict(frozen=True)
+    kind: Literal["openapi"] = "openapi"
     component_name: str
     operation_id: str | None = None
     method: str
     path: str
     origin: str
+
+
+class MCPBinding(BaseModel):
+    """Identity of a tool on a trusted native MCP server."""
+
+    model_config = ConfigDict(frozen=True)
+    kind: Literal["mcp"] = "mcp"
+    component_name: str
+    method: Literal["MCP"] = "MCP"
+    path: str
+    origin: str
+
+
+@dataclass(frozen=True)
+class MCPConnection:
+    """Local executable source or fixed remote transport endpoint."""
+
+    script: Path | None = None
+    endpoint: str | None = None
 
 
 class ToolSpec(BaseModel):
@@ -28,7 +49,7 @@ class ToolSpec(BaseModel):
     execution_schema: dict[str, Any]
     model_schema: dict[str, Any]
     schema_hash: str
-    binding: OpenAPIBinding
+    binding: OpenAPIBinding | MCPBinding
     tags: tuple[str, ...] = ()
     warnings: tuple[str, ...] = ()
     model_compatible: bool = True
@@ -51,3 +72,4 @@ class Source:
     base_url: str
     tools: tuple[ToolSpec, ...]
     warnings: tuple[str, ...] = ()
+    mcp_connection: MCPConnection | None = None
