@@ -4,9 +4,9 @@
 
 ## 1. 当前状态
 
-阶段：**Stage 0 本地验收通过，等待 DeepSeek 凭据完成 Live 验证。**
+阶段：**Stage 1 通过，进入受控 HTTP 执行。**
 
-规划已获审核。已初始化 Git，锁定 Windows Python 3.11 环境，并通过 OpenAPI 到 LangChain Tool 的进程内集成测试。按用户要求，缺少 API Key 时在当前阶段停下。
+DeepSeek Live 冒烟已通过。Stage 1 支持受信目录和允许名单 URL 的 OpenAPI 3.0/3.1 导入、模型 Schema 投影与完整执行 Schema、来源筛选、原子替换和隔离快照。
 
 ## 2. 已完成
 
@@ -20,7 +20,8 @@
 - [x] 完成 PRD、技术设计、阶段计划、评测公式和仓库协作规范。
 - [x] 建立 Stage 0 Python 项目、依赖锁文件、适配层和测试。
 - [x] 验证 OpenAPI 3.0 fixture 经 FastMCP 转为 LangChain Tool 后能通过 Mock HTTP 请求返回成功结果和脱敏错误。
-- [ ] 用实际 DeepSeek 凭据验证原生 Tool Call 和 `tool_call_id` 回传。
+- [x] 用实际 DeepSeek 凭据验证原生 Tool Call 和 `tool_call_id` 回传，1 项 Live 测试通过。
+- [x] Stage 1 完成规范资源限制、URL 策略、双 Schema 和 Registry。Ruff 通过，非 Live 共 23 项通过。
 
 ## 3. 关键技术决策
 
@@ -48,7 +49,7 @@
 
 `uv sync --frozen --offline`、`uv lock --check --offline` 和 Ruff 均通过。`pytest -m 'not live' -q` 为 4 项确定性测试、1 项 Mock 集成测试通过，1 项 Live 用例未选中。启用 Live 后，DeepSeek 用例因缺少 `DEEPSEEK_API_KEY` 跳过，未发出模型请求。`langchain.mcp` 发出预期的 beta 警告。
 
-Windows 中文路径下，普通 editable `.pth` 未能加载项目包。Stage 0 使用 Hatch 的 exact editable 模式和 `editables==0.5` 导入钩子修复，冻结环境下已复测。
+Windows 中文路径下，普通 editable `.pth` 未能加载项目包。Stage 0 使用 Hatch 的 exact editable 模式和 `editables==0.5` 导入钩子修复，冻结环境下已复测。凭据就绪后重新运行 Stage 0 Live，1 项通过。
 
 ## 5. 待解决/未核实问题
 
@@ -63,17 +64,17 @@ Windows 中文路径下，普通 editable `.pth` 未能加载项目包。Stage 0
 | O-007 | Swagger 2.0 基础转换支持范围 | fixture 列表通过，unsupported 可见 | Stage 6 |
 | O-008 | 项目自身许可证 | 用户选择并添加 LICENSE | Stage 0 前/中 |
 
-## 6. 恢复条件
+## 6. 当前安全边界
 
-在项目根目录的本地 `.env` 或运行环境中设置 `DEEPSEEK_API_KEY` 和 `DEEPSEEK_MODEL`。恢复后先执行 Stage 0 Live 用例，再按阶段门禁推进 Stage 1–5。P0 通过后先做 Web 工作台。
+公网工具只开放明确允许的 HTTPS 域名和只读方法，调用前检查 DNS，关闭代理继承和重定向。仅显式测试配置允许特定 loopback origin 及写方法。规范引用限定在同一文档。当前 DNS 校验与底层实际连接之间仍有重新解析窗口，因此仅面向受信配置的本地运行，公网部署不在支持范围内。
 
 ## 7. 阶段看板
 
 | Stage | 状态 | 测试 | Git 检查点 |
 | --- | --- | --- | --- |
 | 第一阶段：调研与规划 | 已审核 | 文档链接与交付清单已核查 | 纳入 Stage 0 基线 |
-| Stage 0：基线/Spike | 本地通过，Live 待凭据 | 5 passed，DeepSeek 1 skipped | `stage-0: establish compatible project baseline` |
-| Stage 1：安全导入/Registry | Not started | Not run | Not created |
+| Stage 0：基线/Spike | 通过 | 本地 5 passed，DeepSeek Live 1 passed | `e5e9194`；Live 验证补记于 Stage 1 |
+| Stage 1：安全导入/Registry | 通过 | 非 Live 23 passed，Ruff 通过 | `stage-1: add secure OpenAPI import and registry` |
 | Stage 2：HTTP 执行 | Not started | Not run | Not created |
 | Stage 3：DeepSeek/LangGraph | Not started | Not run | Not created |
 | Stage 4：Trace/纠错 | Not started | Not run | Not created |
@@ -82,7 +83,7 @@ Windows 中文路径下，普通 editable `.pth` 未能加载项目包。Stage 0
 
 ## 8. 真实性声明
 
-- 当前测试证据覆盖 Stage 0 本地基线。Live API 结果与评测指标为 N/A。
+- 当前测试证据包含 Stage 0 DeepSeek Live 和 Stage 1 的离线工程验证。P0 任务评测指标仍为 N/A。
 - 文档中的性能数值是设计预算，不是实测结果。
 - README 所有产品能力均标为 Planned。
 - 调研用临时克隆已清理。

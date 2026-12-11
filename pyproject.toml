@@ -15,8 +15,10 @@ dependencies = [
     "langchain-openai==1.8.8",
     "langchain-core==1.9.4",
     "httpx2==2.18.1",
+    "jsonschema==4.26.0",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.4",
+    "pyyaml==6.0.4",
 ]
 
 [dependency-groups]
