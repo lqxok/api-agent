@@ -154,7 +154,10 @@ async def prepare_source(
             seen_operations.add(operation_id)
             names[operation_id] = component
             bindings[component] = (
-                OpenAPIBinding(component_name=component, method=method.upper(), path=path, origin=origin),
+                OpenAPIBinding(
+                    component_name=component, operation_id=operation_id, method=method.upper(),
+                    path=path, origin=origin,
+                ),
                 operation_tags,
             )
             operation = deepcopy(operation)

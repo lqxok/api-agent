@@ -4,7 +4,7 @@
 
 ## 1. 当前状态
 
-阶段：**Stage 1 通过，进入受控 HTTP 执行。**
+阶段：**Stage 2 通过，进入 DeepSeek 多步编排。**
 
 DeepSeek Live 冒烟已通过。Stage 1 支持受信目录和允许名单 URL 的 OpenAPI 3.0/3.1 导入、模型 Schema 投影与完整执行 Schema、来源筛选、原子替换和隔离快照。
 
@@ -22,6 +22,7 @@ DeepSeek Live 冒烟已通过。Stage 1 支持受信目录和允许名单 URL �
 - [x] 验证 OpenAPI 3.0 fixture 经 FastMCP 转为 LangChain Tool 后能通过 Mock HTTP 请求返回成功结果和脱敏错误。
 - [x] 用实际 DeepSeek 凭据验证原生 Tool Call 和 `tool_call_id` 回传，1 项 Live 测试通过。
 - [x] Stage 1 完成规范资源限制、URL 策略、双 Schema 和 Registry。Ruff 通过，非 Live 共 23 项通过。
+- [x] Stage 2 通过请求层断言验证 Path、Query、Header 和 JSON Body 映射。新增第二份规范后，同一执行器经真实 loopback HTTP 调用新接口。非 Live 共 30 项通过。
 
 ## 3. 关键技术决策
 
@@ -75,7 +76,7 @@ Windows 中文路径下，普通 editable `.pth` 未能加载项目包。Stage 0
 | 第一阶段：调研与规划 | 已审核 | 文档链接与交付清单已核查 | 纳入 Stage 0 基线 |
 | Stage 0：基线/Spike | 通过 | 本地 5 passed，DeepSeek Live 1 passed | `e5e9194`；Live 验证补记于 Stage 1 |
 | Stage 1：安全导入/Registry | 通过 | 非 Live 23 passed，Ruff 通过 | `stage-1: add secure OpenAPI import and registry` |
-| Stage 2：HTTP 执行 | Not started | Not run | Not created |
+| Stage 2：HTTP 执行 | 通过 | 非 Live 30 passed，含 Mock 与真实 loopback HTTP | `stage-2: execute registered API tools safely` |
 | Stage 3：DeepSeek/LangGraph | Not started | Not run | Not created |
 | Stage 4：Trace/纠错 | Not started | Not run | Not created |
 | Stage 5：P0 Live/评测 | Not started | Not run | Not created |

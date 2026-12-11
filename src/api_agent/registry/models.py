@@ -11,6 +11,7 @@ class OpenAPIBinding(BaseModel):
 
     model_config = ConfigDict(frozen=True)
     component_name: str
+    operation_id: str | None = None
     method: str
     path: str
     origin: str
