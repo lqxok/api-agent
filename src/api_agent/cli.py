@@ -14,6 +14,8 @@ from api_agent.execution.executor import Executor
 from api_agent.execution.security import URLPolicy
 from api_agent.importers.loader import load_spec
 from api_agent.importers.openapi import prepare_source
+from api_agent.observability.redaction import redact
+from api_agent.observability.trace import TraceWriter
 from api_agent.registry.registry import Registry
 
 
@@ -54,9 +56,12 @@ async def _main(args: argparse.Namespace) -> int:
                        "warnings": tool.warnings} for tool in source.tools],
         } for source in registry.sources()], ensure_ascii=False, indent=2))
         return 0
-    agent = Agent(registry, Executor(policy), deepseek_model(Settings()))
+    settings = Settings()
+    model = deepseek_model(settings)
+    secrets = (settings.deepseek_api_key.get_secret_value(),) if settings.deepseek_api_key else ()
+    agent = Agent(registry, Executor(policy), model, trace=TraceWriter(Path(args.trace_dir), secrets=secrets))
     result = await agent.run(args.task, source_ids=set(args.source) if args.source else None)
-    print(json.dumps(asdict(result), ensure_ascii=False, indent=2, default=str))
+    print(json.dumps(redact(asdict(result), secrets=secrets), ensure_ascii=False, indent=2))
     return 0 if result.termination == "completed" else 1
 
 
@@ -69,6 +74,7 @@ def main() -> int:
     run = commands.add_parser("run")
     run.add_argument("task")
     run.add_argument("--source", action="append")
+    run.add_argument("--trace-dir", default="data/traces")
     try:
         return asyncio.run(_main(parser.parse_args()))
     except AgentError as error:

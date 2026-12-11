@@ -29,6 +29,7 @@ class RunResult:
     answer: str
     steps: tuple[Step, ...]
     latency_ms: float
+    corrections: int = 0
 
 
 class AgentState(TypedDict):
