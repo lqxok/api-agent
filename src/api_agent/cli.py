@@ -77,6 +77,17 @@ async def _main(args: argparse.Namespace) -> int:
                        "warnings": tool.warnings} for tool in source.tools],
         } for source in registry.sources()], ensure_ascii=False, indent=2))
         return 0
+    if args.command == "serve":
+        import uvicorn
+
+        from api_agent.api.app import make_app
+
+        trace_dir = Path(args.trace_dir)
+        registry, policy = await load_catalog(config, trace=TraceWriter(trace_dir))
+        application = make_app(registry, policy, trace_dir=trace_dir)
+        server = uvicorn.Server(uvicorn.Config(application, host="127.0.0.1", port=args.port, access_log=False))
+        await server.serve()
+        return 0 if server.started else 1
     settings = Settings()
     model = deepseek_model(settings)
     secrets = (settings.deepseek_api_key.get_secret_value(),) if settings.deepseek_api_key else ()
@@ -98,6 +109,9 @@ def main() -> int:
     run.add_argument("task")
     run.add_argument("--source", action="append")
     run.add_argument("--trace-dir", default="data/traces")
+    serve = commands.add_parser("serve")
+    serve.add_argument("--port", type=int, default=8765, choices=range(1024, 65536), metavar="PORT")
+    serve.add_argument("--trace-dir", default="data/traces")
     try:
         return asyncio.run(_main(parser.parse_args()))
     except AgentError as error:

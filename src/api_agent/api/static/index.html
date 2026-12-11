@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API-Agent Workbench</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true">›_</span><span>API-Agent</span></div>
+    <span id="status" class="badge" role="status">Checking model</span>
+  </header>
+  <main>
+    <div class="intro">
+      <h1>API Workbench</h1>
+      <p>Import an API, run a task, and inspect each tool call.</p>
+    </div>
+    <div class="columns">
+      <aside class="pane">
+        <h2>Sources</h2>
+        <ul id="sources" class="inventory"></ul>
+        <form id="import-form">
+          <label for="spec-file">OpenAPI file</label>
+          <input id="spec-file" type="file" accept=".json,.yaml,.yml" required>
+          <label for="source-id">Source ID</label>
+          <input id="source-id" type="text" pattern="[a-z][a-z0-9_-]{0,23}" placeholder="weather" required>
+          <label for="base-url">Base URL <span>optional</span></label>
+          <input id="base-url" type="url" placeholder="https://api.example.com">
+          <label for="include">Operation IDs <span>optional</span></label>
+          <input id="include" type="text" placeholder="Comma-separated">
+          <button id="import-button" type="submit" class="secondary">Import source</button>
+        </form>
+        <p id="import-status" class="feedback" role="status"></p>
+        <h2 class="tool-heading">Tools</h2>
+        <div id="tools" class="tools"></div>
+      </aside>
+      <section class="stack">
+        <div class="pane">
+          <h2>Run a task</h2>
+          <form id="run-form">
+            <label for="task">Task</label>
+            <textarea id="task" rows="4" maxlength="10000" placeholder="Find Berlin's coordinates, then use them to fetch its forecast." required></textarea>
+            <button id="run-button" type="submit">Run task</button>
+          </form>
+          <p id="run-status" class="feedback" role="status"></p>
+          <div id="answer" class="answer" hidden></div>
+        </div>
+        <section class="pane" aria-labelledby="trace-heading">
+          <div class="section-head"><h2 id="trace-heading">Execution trace</h2><span id="run-id"></span></div>
+          <ol id="trace" class="trace"></ol>
+          <p id="trace-empty" class="feedback">Run a task to see its trace.</p>
+        </section>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

@@ -51,6 +51,11 @@ async def load_spec(
         payload = await asyncio.to_thread(read_file)
     if len(payload) > max_bytes:
         raise AgentError("spec_too_large", "Spec exceeds the byte limit.")
+    return parse_spec(payload)
+
+
+def parse_spec(payload: bytes | bytearray) -> dict[str, Any]:
+    """Decode a bounded byte payload using the same rules for files and uploads."""
     try:
         decoded = payload.decode("utf-8-sig")
         if decoded.lstrip().startswith("{"):

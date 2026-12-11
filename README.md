@@ -35,9 +35,16 @@ Remove-Item Env:RUN_LIVE_TESTS
 
 默认将可复查的脱敏 run 轨迹写入 `data/traces/`，Live 测试轨迹保存在 `data/traces/live/`，pilot 评测 JSON 写入 `data/evaluations/`。这些文件均由 Git 忽略。
 
+## Web 工作台
+
+```powershell
+uv run --frozen api-agent --config configs/sources.example.yaml serve
+```
+
+打开 [本地工作台](http://127.0.0.1:8765)。可上传 OpenAPI 文件、查看工具参数、选择来源运行任务，以及逐条展开脱敏轨迹。应用仅绑定到 `127.0.0.1`，沿用 CLI 配置中的 HTTPS 域名允许名单。
+
 ## Planned 功能
 
-- 简洁 Web 工作台；
 - Swagger 2.0 基础适配和原生 MCP 接入；
 - 包含数据集运行和聚合报告的完整评测入口。
 

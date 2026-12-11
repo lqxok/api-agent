@@ -11,7 +11,7 @@
 - Model client：`langchain-openai` 1.8.8 `ChatOpenAI`，指向 DeepSeek OpenAI-compatible URL；
 - Validation/config：Pydantic v2、JSON Schema；
 - Trace：append-only JSONL；
-- API/UI（P1）：FastAPI + 单个 HTML/CSS/vanilla JS 页面；
+- API/UI（P1）：复用 FastMCP 已锁定的 Starlette 与 Uvicorn，页面使用 HTML/CSS/原生 JS。静态资产随 Python 包打包；
 - Test：pytest、pytest-asyncio、HTTP mock/本地 ASGI 服务。
 
 采用单进程、单 Agent、无数据库架构。OpenAPI Provider 和 MCP client 优先 in-process 使用，避免为了协议形式增加独立服务进程。
@@ -447,6 +447,8 @@ DNS rebinding 的完全防护依赖底层 transport 能否固定已验证地址�
 ### 13.2 UI
 
 单页四个区域：Sources、Tools、Run、Trace。只调用上述 API，不在浏览器存储 API key。默认 `127.0.0.1`，不包含用户账户系统。
+
+已实现的工作台入口为 `api-agent --config … serve`。规范导入只接收浏览器提交的文件内容。操作者在服务启动配置里指定远程来源与可信域名。服务拒绝非 loopback Host 和跨站 POST。工作台使用 `GET /health` 检查模型配置，使用 JSONL 文件提供脱敏轨迹。
 
 ## 14. 配置
 
