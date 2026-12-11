@@ -290,3 +290,11 @@ Live 模型不预设虚假的目标数值。P0 完成要求：每个计划场景
 `tests/live/test_public_agent.py` 使用同一 Agent 实例和动态 Registry，先列出地理编码工具，再新增预报工具。验收比较预报请求里的经纬度和地理编码返回值，并检查真正获得逐小时温度。每次执行保存独立的脱敏轨迹和带分母的 JSON 报告。`tests/live/test_github.py` 与 `tests/live/test_open_meteo.py` 独立验证官方契约的只读请求和上游错误。
 
 本轮报告保存在 `data/evaluations/`，轨迹在 `data/traces/live/`。每份报告是单个任务的一次观测，报告 `low_sample` 延迟标签，失败用例和外部错误保留在本地记录中。
+
+## 13. 数据集与运行入口
+
+当前 JSONL 格式可参照 `tests/fixtures/evaluation/public.jsonl`。每行声明 `case_id`、任务、预期工具序列、字段断言和结果断言，也可指定来源、最大步数和 Schema 断言。断言使用 JSON 路径片段数组；`from_path` 指向前序步骤的响应字段，用于核对跨步骤参数。支持等值、数值容差、包含、任选其一、类型、非空和存在检查。
+
+- 回放通过 `eval --dataset … --trace-dir … --tier … --run-id CASE=UUID` 读取完整已有轨迹。同一报告可传多组 ID。同一运行只计一次。缺少执行时 Schema 的回放报告将 Schema 记为 N/A。
+- Live 通过 `RUN_LIVE_TESTS=1` 和 `eval --live --case …` 显式开启。评测器使用当次快照比较执行和模型 Schema，记录 API 错误、步骤上限和失败延迟。
+- 每次输出独立 JSON 与 Markdown，包含实际样本数、无样本时的 N/A、数据集哈希、运行 ID 和来源哈希。超时、连接失败、429 和 5xx 分类为基础设施失败，仍保留在任务分母及报告中。

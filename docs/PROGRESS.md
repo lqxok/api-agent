@@ -4,9 +4,9 @@
 
 ## 1. 当前状态
 
-阶段：**原生 MCP 已通过，进入完整评测入口。**
+阶段：**P0 和本轮 P1 均已验收及实现。**
 
-DeepSeek Live 冒烟已通过。Stage 1 支持受信目录和允许名单 URL 的 OpenAPI 3.0/3.1 导入、模型 Schema 投影与完整执行 Schema、来源筛选、原子替换和隔离快照。
+最终回归为 50 项非 Live、5 项 Live 全部通过，离线覆盖率 76%，Ruff 通过。工作台进程在真实 loopback HTTP 上返回页面、静态 JS 和健康检查，均为 200。
 
 ## 2. 已完成
 
@@ -30,6 +30,7 @@ DeepSeek Live 冒烟已通过。Stage 1 支持受信目录和允许名单 URL �
 - [x] 本地 Web 工作台支持上传规范、选择来源、执行任务和展开轨迹。ASGI 集成测试覆盖完整操作链、跨站 POST 拒绝和非法 Host 拒绝。全量非 Live 44 项通过。
 - [x] Swagger 2.0 JSON 子集已接入 CLI 和工作台。Mock 测试验证 basePath、Path、重复 Query、Header、带本地引用的 JSON Body。formData/file 明确拒绝，非 Live 46 项通过。
 - [x] 原生 MCP 接入同一 Registry 和执行器。受信 Python stdio 与真实本机 Streamable HTTP 各通过 1 项；全量非 Live 48 项通过。MCP 工具重连后校验 Schema 漂移，远程 transport 拒绝重定向。
+- [x] 数据集评测命令支持已有轨迹复算及显式 Live 执行，输出 JSON 与 Markdown。实跑汇总：两条已有 Live 轨迹回放为工具 4/4、参数 8/8、任务 2/2；单案例 CLI Live 为工具 2/2、参数 4/4、任务 1/1、Schema 3/3、端到端 6.893 秒。
 
 ## 3. 关键技术决策
 
@@ -67,9 +68,9 @@ Windows 中文路径下，普通 editable `.pth` 未能加载项目包。Stage 0
 | O-002 | FastMCP Tool Schema 发给当前 DeepSeek 时的关键词兼容范围 | 多种最小 Schema bind_tools Live/contract test | Stage 0–1 |
 | O-003 | DeepSeek thinking tool calls 的 `reasoning_content` 是否被当前 LangChain 完整回传 | thinking Live 两轮通过；否则保持关闭 | Stage 0/后续 |
 | O-004 | 受控 `httpx2` client 能否做到 DNS pinning/每跳校验 | transport spike 与恶意解析测试 | Stage 1 |
-| O-005 | GitHub bundled spec 的导入耗时/内存/Tool 数 | 固定版本 benchmark + 筛选配置 | Stage 5 |
-| O-006 | Open-Meteo query 数组实际序列化与规范一致性 | Live request + server accepted params | Stage 5 |
-| O-007 | Swagger 2.0 基础转换支持范围 | fixture 列表通过，unsupported 可见 | Stage 6 |
+| O-005 | GitHub bundled spec 的导入耗时/内存/Tool 数 | 已验证固定版本的筛选导入与真实调用；全量性能基准未执行 | Stage 5 |
+| O-006 | Open-Meteo query 数组实际序列化与规范一致性 | Live 查询双变量与 HTTP 400 均已实测 | Stage 5 |
+| O-007 | Swagger 2.0 基础转换支持范围 | JSON 夹具通过，unsupported 明示 | Stage 6b |
 | O-008 | 项目自身许可证 | 用户选择并添加 LICENSE | Stage 0 前/中 |
 
 ## 6. 当前安全边界
@@ -89,13 +90,14 @@ Windows 中文路径下，普通 editable `.pth` 未能加载项目包。Stage 0
 | Stage 5：P0 Live/评测 | 通过 | 非 Live 43 passed，覆盖率 78%；Live 5 passed | `mvp-p0` |
 | Stage 6a：Web 工作台 | 通过 | 非 Live 44 passed | `2f99c0c` |
 | Stage 6b：Swagger 2.0 | 通过 | 非 Live 46 passed | `fc0d10a` |
-| Stage 6c：原生 MCP | 通过 | stdio 和 Streamable HTTP 各 1 项，非 Live 48 passed | `stage-6c: add trusted native MCP sources` |
-| Stage 6d：完整评测入口 | Not started | Not run | Not created |
+| Stage 6c：原生 MCP | 通过 | stdio 和 Streamable HTTP 各 1 项，非 Live 48 passed | `dbf9d2a` |
+| Stage 6d：完整评测入口 | 通过 | 最终非 Live 50 passed，Live 5 passed；另执行回放 2 条和新增 Live 1 条 | `stage-6d: add dataset evaluation and replay` |
 
 ## 8. 真实性声明
 
 - 初次公开验收保留了 GitHub `result` 包装和 Open-Meteo 连接失败的轨迹。修复结果包装兼容后全量复跑通过，HTTP 400 是实测上游响应。
 - 脱敏 Live 轨迹位于 `data/traces/live/`，逐次 pilot 报告位于 `data/evaluations/`。
+- 本轮最终 CLI Live 报告为 `data/evaluations/suite-20261211T035926592201Z-edc4e3b2.md`，对应运行 `aaaa9a55-0805-4a60-a560-ebe744478277`。单案例小样本仅用于验收。
 - 文档中的性能数值是设计预算，不是实测结果。
 - README 区分已验收 P0 和待实现的 P1 能力。
 - 调研用临时克隆已清理。

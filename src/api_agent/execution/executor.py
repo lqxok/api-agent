@@ -132,6 +132,7 @@ class Executor:
                 error = AgentError(
                     "upstream_error", f"Upstream returned HTTP {status}.",
                     correctable=binding.method in {"GET", "HEAD"} and status in {400, 404, 422},
+                    status_code=status,
                 )
             elif response.headers.get("content-encoding", "identity").lower() != "identity":
                 error = AgentError("policy_denied", "Upstream used an unsupported content encoding.")

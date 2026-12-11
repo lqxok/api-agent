@@ -76,7 +76,10 @@ class Agent:
 
         event("run_started", tool_count=len(snapshot), source_hashes={
             source.source_id: source.document_hash for _, source in snapshot.values()
-        }, max_steps=self.max_steps, max_corrections=self.max_corrections)
+        }, max_steps=self.max_steps, max_corrections=self.max_corrections,
+              model=getattr(self.model, "model_name", None), tool_schema_hashes={
+                  name: tool.schema_hash for name, (tool, _) in snapshot.items()
+              })
 
         def feedback(
             messages: list[BaseMessage],
@@ -159,10 +162,13 @@ class Agent:
                     result = await self.executor.invoke(tool, source, arguments, call_id=call_id)
                 except AgentError as error:
                     elapsed = (perf_counter() - call_start) * 1000
-                    steps.append(Step(name, call_id, arguments, latency_ms=elapsed, error=error.code))
+                    steps.append(Step(
+                        name, call_id, arguments, status_code=error.status_code, latency_ms=elapsed, error=error.code,
+                    ))
                     event(
                         "tool_validation_failed" if error.code == "validation_failed" else "tool_call_failed",
-                        tool=name, call_id=call_id, latency_ms=elapsed, error=error.code, request=request,
+                        tool=name, call_id=call_id, latency_ms=elapsed, error=error.code,
+                        request=request, status_code=error.status_code,
                     )
                     rejected = [ToolMessage(
                         content=str(error), tool_call_id=call_id, name=name, status="error",

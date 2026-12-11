@@ -12,13 +12,20 @@ from api_agent.adapters.deepseek import deepseek_model
 from api_agent.adapters.native_mcp import prepare_native_mcp
 from api_agent.agent.graph import Agent
 from api_agent.config import Settings
+from api_agent.evaluation.dataset import load_cases
+from api_agent.evaluation.suite import (
+    evaluate_case,
+    publish,
+    result_from_trace,
+    summarize,
+)
 from api_agent.execution.errors import AgentError
 from api_agent.execution.executor import Executor
 from api_agent.execution.security import URLPolicy
 from api_agent.importers.loader import load_spec
 from api_agent.importers.source import prepare_document
 from api_agent.observability.redaction import redact
-from api_agent.observability.trace import TraceWriter
+from api_agent.observability.trace import TraceWriter, read_trace
 from api_agent.registry.models import MCPConnection
 from api_agent.registry.registry import Registry
 
@@ -95,7 +102,60 @@ async def load_catalog(config: Path, *, trace: TraceWriter | None = None) -> tup
     return registry, policy
 
 
+async def _evaluate(args: argparse.Namespace) -> int:
+    cases, digest = load_cases(Path(args.dataset))
+    directory = Path(args.trace_dir)
+    traces = TraceWriter(directory)
+    rows = []
+    if args.live:
+        settings = Settings()
+        if args.run_id or not settings.run_live_tests or not args.config:
+            raise AgentError("invalid_eval", "Live evaluation requires config, RUN_LIVE_TESTS=1 and no replay IDs.")
+        selected = args.case or list(cases)
+        if len(selected) > 8 or any(case_id not in cases for case_id in selected):
+            raise AgentError("invalid_eval", "Choose up to eight known cases for one Live evaluation.")
+        model = deepseek_model(settings)
+        traces = TraceWriter(directory, secrets=(settings.deepseek_api_key.get_secret_value(),))
+        registry, policy = await load_catalog(Path(args.config).resolve(), trace=traces)
+        for case_id in selected:
+            case = cases[case_id]
+            filters = set(case.sources) if case.sources else None
+            snapshot = registry.snapshot(filters)
+            schemas = {name: {"execution": tool.execution_schema, "model": tool.model_schema}
+                       for name, (tool, _) in snapshot.items()}
+            outcome = await Agent(
+                registry, Executor(policy), model, max_steps=case.max_steps, trace=traces,
+            ).run(case.task, source_ids=filters)
+            events = read_trace(traces.path_for(outcome.run_id))
+            rows.append(evaluate_case(case, outcome, events=events, schemas=schemas))
+        tier = "live"
+    else:
+        tier = args.tier
+        seen_runs: set[str] = set()
+        for assignment in args.run_id:
+            case_id, separator, run_id = assignment.partition("=")
+            if not separator or case_id not in cases:
+                raise AgentError("invalid_eval", "Use a known case ID followed by = and a trace run UUID.")
+            try:
+                events = read_trace(traces.path_for(run_id))
+                outcome = result_from_trace(events)
+            except (OSError, ValueError, KeyError, TypeError):
+                raise AgentError("invalid_trace", "Unable to read a supplied run trace.") from None
+            if outcome.run_id in seen_runs:
+                raise AgentError("invalid_eval", "Each recorded run must be supplied only once per report.")
+            seen_runs.add(outcome.run_id)
+            rows.append(evaluate_case(cases[case_id], outcome, events=events))
+    report = summarize(rows, tier=tier, dataset_hash=digest, cases=len(cases))
+    files = publish(report, Path(args.output))
+    print(json.dumps({"reports": [str(file) for file in files], "counts": report["counts"]}, ensure_ascii=False))
+    return 0
+
+
 async def _main(args: argparse.Namespace) -> int:
+    if args.command == "eval":
+        return await _evaluate(args)
+    if not args.config:
+        raise AgentError("invalid_config", "Provide --config for this command.")
     config = Path(args.config).resolve()
     if args.command == "catalog":
         registry, _ = await load_catalog(config)
@@ -132,7 +192,7 @@ async def _main(args: argparse.Namespace) -> int:
 def main() -> int:
     """Parse a catalog or run command and return its process exit status."""
     parser = argparse.ArgumentParser(prog="api-agent")
-    parser.add_argument("--config", required=True)
+    parser.add_argument("--config")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("catalog")
     run = commands.add_parser("run")
@@ -142,6 +202,14 @@ def main() -> int:
     serve = commands.add_parser("serve")
     serve.add_argument("--port", type=int, default=8765, choices=range(1024, 65536), metavar="PORT")
     serve.add_argument("--trace-dir", default="data/traces")
+    evaluate = commands.add_parser("eval")
+    evaluate.add_argument("--dataset", required=True)
+    evaluate.add_argument("--trace-dir", default="data/traces")
+    evaluate.add_argument("--output", default="data/evaluations")
+    evaluate.add_argument("--tier", choices=["deterministic", "mock", "live"], default="deterministic")
+    evaluate.add_argument("--run-id", action="append", default=[], metavar="CASE=UUID")
+    evaluate.add_argument("--live", action="store_true")
+    evaluate.add_argument("--case", action="append", help="Select a case for Live evaluation.")
     try:
         return asyncio.run(_main(parser.parse_args()))
     except AgentError as error:

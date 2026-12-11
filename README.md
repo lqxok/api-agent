@@ -51,9 +51,23 @@ Swagger 2.0 基础转换支持 Path、Query、Header、JSON Body 及同文档定
 uv run --frozen api-agent --config tests/fixtures/mcp/config.example.yaml catalog
 ```
 
-## Planned 功能
+## 数据集评测
 
-- 包含数据集运行和聚合报告的完整评测入口。
+`eval` 支持从本地脱敏轨迹复算，或在显式启用 Live 后运行选定用例。下面的 `RUN_UUID` 替换成 `data/traces/live` 下对应运行文件的文件名主体。
+
+```powershell
+uv run --frozen api-agent eval --dataset tests/fixtures/evaluation/public.jsonl --tier live --trace-dir data/traces/live --run-id public-geocode-forecast-v1=RUN_UUID
+```
+
+新跑一个公开用例时设置 `RUN_LIVE_TESTS=1`，再执行：
+
+```powershell
+uv run --frozen api-agent --config configs/sources.example.yaml eval --live --dataset tests/fixtures/evaluation/public.jsonl --case public-geocode-forecast-v1 --trace-dir data/traces/live
+```
+
+评测输出 JSON 和 Markdown，包含工具选择、参数字段、序列、任务、Schema 断言及延迟。回放历史轨迹时，缺少原始 Schema 证据的指标显示 N/A。
+
+多 Agent、数据库、复杂认证及 GraphQL/SOAP/gRPC 等 P2 能力仍未实现。Swagger 兼容性限于上述基础子集，工作台按本地单用户使用设计。
 
 ## 规划架构
 
