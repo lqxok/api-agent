@@ -1,129 +1,98 @@
 # API-Agent
 
-> 面向异构 API 的自主工具调用与任务编排平台
+把 OpenAPI、Swagger 2.0 和原生 MCP 接入同一工具目录。用真实 DeepSeek Function Calling 编排跨服务任务，在本地工作台查看参数、结果和逐步轨迹。
 
-API-Agent 是一个面向 AI Agent 开发实习求职展示的个人项目。它计划把 OpenAPI 或 MCP 来源转换为统一的可调用工具，让单个 Agent 使用真实 DeepSeek Function Calling 完成跨 API 多步骤任务，并留下可复现的执行轨迹和评测结果。
+![真实 Edge 工作台中的 GitHub 搜索、详情查询和调用轨迹](docs/images/workbench-run.png)
 
-## 当前状态
+[导入与 Schema 截图](docs/images/workbench-schema.png) · [源码面试手册](docs/INTERVIEW.md) · [最终审计](docs/FINAL_AUDIT.md) · [简历描述](docs/RESUME.md)
 
-Python 3.11 命令行版本已支持 OpenAPI 3.x 导入、双层 Schema、动态工具注册、受控 HTTP 请求、DeepSeek 多步调用、有限纠错及 JSONL 轨迹。阶段验收和实测结果见 [docs/PROGRESS.md](docs/PROGRESS.md)。
+## 架构
 
-## 本地运行
+```mermaid
+flowchart LR
+    S["OpenAPI 3.x / Swagger 2.0 / 受信 MCP"] --> I["规范导入与来源策略"]
+    I --> R["Registry：来源、工具标识、版本哈希"]
+    R --> V["每次运行的工具快照"]
+    V --> M["模型 Schema"]
+    M --> G["LangGraph 状态机 + DeepSeek"]
+    G --> X["执行 Schema 校验与出站策略"]
+    X --> T["FastMCP / MCP transport"]
+    T --> U["允许名单上的实际 API"]
+    U --> O["结构化 ToolMessage"]
+    O --> G
+    G --> J["JSONL 轨迹"]
+    J --> E["Live 评测 / 轨迹回放"]
+    W["CLI / Web"] --> I
+    W --> G
+    J --> W
+```
 
-在项目根目录使用 PowerShell 和 `uv`：
+## 已实现功能
+
+- 自动导入 OpenAPI 3.x，可筛选 operation ID。Swagger 2.0 支持常见 HTTP 参数和 JSON 请求体。
+- 统一工具目录支持动态加入和来源级替换。原生 MCP 支持受信 stdio 和固定 Streamable HTTP 端点。
+- 模型 Schema 与完整执行 Schema 分离。FastMCP 根据规范映射 Path、Query、Header 和 Body。
+- DeepSeek 原生工具调用、跨工具数据传递、有界循环、一次默认纠错及异常终止。
+- CLI 和工作台展示导入、Schema、任务执行与脱敏轨迹。评测支持 Live 和历史回放。
+
+## 运行与现场演示
+
+在项目根目录使用 Python 3.11、PowerShell 和 `uv`。
 
 ```powershell
 uv sync --frozen
-uv run --frozen ruff check .
-uv run --frozen pytest -m 'not live' -q
-uv run --frozen api-agent --config configs/sources.example.yaml catalog
-```
-
-调用 DeepSeek 前，将 `.env.example` 复制为本地 `.env`，填入 `DEEPSEEK_API_KEY` 和 `DEEPSEEK_MODEL`。`.env` 已被 Git 忽略。
-
-```powershell
-uv run --frozen api-agent --config configs/sources.example.yaml run --source geo --source weather "先从地理编码服务查询德国柏林的坐标，再用返回坐标查询当天逐小时气温。"
-```
-
-公开 API 和模型验收由以下命令显式启动。实际模型调用使用现有 DeepSeek API 额度。
-
-```powershell
-$env:RUN_LIVE_TESTS = '1'
-uv run --frozen pytest tests/live -m live -q -rs
-Remove-Item Env:RUN_LIVE_TESTS
-```
-
-默认将可复查的脱敏 run 轨迹写入 `data/traces/`，Live 测试轨迹保存在 `data/traces/live/`，pilot 评测 JSON 写入 `data/evaluations/`。这些文件均由 Git 忽略。
-
-## Web 工作台
-
-```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 uv run --frozen api-agent --config configs/sources.example.yaml serve
 ```
 
-打开 [本地工作台](http://127.0.0.1:8765)。可上传 OpenAPI 3.x 或 Swagger 2.0 文件、查看工具参数、选择来源运行任务，以及逐条展开脱敏轨迹。应用仅绑定到 `127.0.0.1`，沿用 CLI 配置中的 HTTPS 域名允许名单。
+运行任务前，在本地 `.env` 中设置 `DEEPSEEK_API_KEY` 和 `DEEPSEEK_MODEL`，然后访问 [127.0.0.1:8765](http://127.0.0.1:8765)。
 
-Swagger 2.0 基础转换支持 Path、Query、Header、JSON Body 及同文档定义引用。文件上传、formData、非 JSON 请求体和复杂认证会得到明确错误。
+上传 [GitHub 公共端点示例规范](configs/github-video-demo.yaml)，来源 ID 填 `demo_video`，展开 `demo_video_search_projects` 查看 Schema。仅勾选该来源，提交以下任务。
 
-原生 MCP 通过受信配置中的 `mcp_sources` 注册。`stdio` 仅启动配置目录内显式指定的 Python 脚本，`streamable_http` 仅连接允许名单中的固定端点。每个来源必须填 `include` 工具清单。可用以下命令验证仓库自带的 stdio 示例：
+> 用 GitHub 搜索 `topic:video-generation license:mit`，按 stars 降序获取一项，再用首项返回的 owner 和 repo 查询详情。以普通文本列出完整仓库名、stars、SPDX 许可证和链接。
+
+浏览器实测依次调用 `GET /search/repositories` 与 `GET /repos/{owner}/{repo}`，两次返回 HTTP 200。第二次使用首条响应里的 `HBAI-Ltd/Toonflow-app`。仓库排序随 GitHub 数据变化。规范依据 [GitHub 搜索接口](https://docs.github.com/en/rest/search/search#search-repositories) 和 [仓库详情接口](https://docs.github.com/en/rest/repos/repos#get-a-repository)。
 
 ```powershell
+uv run --frozen api-agent --config configs/sources.example.yaml catalog
 uv run --frozen api-agent --config tests/fixtures/mcp/config.example.yaml catalog
+uv run --frozen ruff check .
+uv run --frozen pytest -m 'not live' -q
+$env:RUN_LIVE_TESTS = '1'
+uv run --frozen pytest tests/live -m live -q -rs
+uv run --frozen api-agent --config configs/sources.example.yaml eval --live --dataset tests/fixtures/evaluation/release-v1.jsonl --trace-dir data/traces/release-v1 --output data/evaluations/release-v1
 ```
 
-## 数据集评测
+Live 使用真实模型和公共服务。JSONL 轨迹、失败记录及逐条报告保留在 Git 忽略的 `data/traces/` 和 `data/evaluations/`。回放命令使用 `eval --dataset … --tier live --trace-dir … --run-id CASE=UUID`。
 
-`eval` 支持从本地脱敏轨迹复算，或在显式启用 Live 后运行选定用例。下面的 `RUN_UUID` 替换成 `data/traces/live` 下对应运行文件的文件名主体。
+## 实际评测结果
 
-```powershell
-uv run --frozen api-agent eval --dataset tests/fixtures/evaluation/public.jsonl --tier live --trace-dir data/traces/live --run-id public-geocode-forecast-v1=RUN_UUID
-```
+使用 `deepseek-flash`，冻结后对 30 条任务各运行一次。单工具、多步依赖、跨服务、动态新增和异常纠错各 6 条。指标按全批次计算。
 
-新跑一个公开用例时设置 `RUN_LIVE_TESTS=1`，再执行：
+| Live 指标 | 结果 |
+| --- | ---: |
+| 工具选择准确率 | 100%（51/51） |
+| 参数字段正确率 | 100%（148/148） |
+| 任务完成率 | 96.67%（29/30） |
+| 平均端到端延迟 | 7.88 s |
+| P95 端到端延迟 | 10.98 s |
 
-```powershell
-uv run --frozen api-agent --config configs/sources.example.yaml eval --live --dataset tests/fixtures/evaluation/public.jsonl --case public-geocode-forecast-v1 --trace-dir data/traces/live
-```
+一项天气请求超时，留在 30 条任务和全样本延迟分母中。非 Live 回归与 Live 效果分开统计。[实测报告与计算口径](docs/RELEASE_EVALUATION.md)
 
-评测输出 JSON 和 Markdown，包含工具选择、参数字段、序列、任务、Schema 断言及延迟。回放历史轨迹时，缺少原始 Schema 证据的指标显示 N/A。
+## 开源复用与个人贡献
 
-多 Agent、数据库、复杂认证及 GraphQL/SOAP/gRPC 等 P2 能力仍未实现。Swagger 兼容性限于上述基础子集，工作台按本地单用户使用设计。
-
-## 规划架构
-
-```text
-OpenAPI 3.x / Swagger 2.0 / MCP Server
-                 │
-          Secure Import Layer
-                 │
-      FastMCP Providers / MCP Client
-                 │
-       Unified Tool Registry + Policy
-                 │
-       LangChain Tool Adapter Layer
-                 │
-        LangGraph Single-Agent Loop
-                 │
-          DeepSeek Tool Calling
-                 │
-        Trace Recorder / Evaluation
-```
-
-详细设计见 [docs/DESIGN.md](docs/DESIGN.md)。
-
-## 计划采用的开源依赖
-
-| 组件 | 规划用途 | 策略 |
+| 第三方组件 | 直接复用 | 项目自主实现 |
 | --- | --- | --- |
-| FastMCP 4.x | OpenAPI 3.x → MCP Tool、参数序列化与执行 | 直接依赖，版本锁定，不 Fork |
-| LangChain 1.x `langchain.mcp` | MCP Tool → LangChain Tool | 使用内置适配层；独立 adapters 仓库已归档 |
-| LangGraph 1.x | 单 Agent 有界状态机 | 直接依赖 |
-| `langchain-openai` | 通过 OpenAI 兼容接口调用 DeepSeek | `base_url`、模型和密钥均由环境变量配置 |
-| Pydantic v2 / JSON Schema | 统一描述与本地参数校验 | 直接依赖/复用上游 |
-| RestGPT | 多步 REST 规划思想与评测参考 | 不作为运行时依赖，不复制源码 |
+| FastMCP、httpx2 | OpenAPI 转工具、HTTP 参数序列化、MCP／HTTP transport | 来源策略、命名与版本、受控执行和异常归一化 |
+| LangChain、DeepSeek | MCP 适配器、Chat Completions、原生 Function Calling | 双层 Schema、动态工具绑定、校验与结果回传规则 |
+| LangGraph | 状态图编译和运行 | 显式路由、调用预算、纠错上限和终止原因 |
+| Starlette、Uvicorn | 本地 ASGI 服务 | 工作台、脱敏 JSONL 轨迹、数据集与评测报告 |
+| RestGPT | 设计调研参考 | 本项目拥有独立的实现与依赖锁 |
 
-版本快照与许可证见 [docs/RESEARCH.md](docs/RESEARCH.md)。
+## 当前限制
 
-## 计划验证场景
-
-- Open-Meteo 官方 OpenAPI 3.1 规范：Query 数组、真实天气请求与错误响应；
-- GitHub 官方 REST OpenAPI 规范：固定版本导入、按 operationId 筛选、Path 和公开只读接口；
-- 本地测试服务：JSON Body、自定义 Header、Swagger 2.0、参数冲突、4xx/5xx、超时与循环上限；
-- DeepSeek Live：真实工具选择、参数生成和多轮 Function Calling。
-
-## 文档导航
-
-- [开源调研](docs/RESEARCH.md)
-- [产品需求](docs/PRD.md)
-- [技术设计](docs/DESIGN.md)
-- [开发计划](docs/PLANS.md)
-- [评测方案](docs/EVALUATION.md)
-- [开发进度](docs/PROGRESS.md)
-
-## 安全原则
-
-默认只允许访问显式配置的 HTTPS API 主机。每次调用验证已注册的方法、origin 和路由形状，拒绝自动重定向；公开工具限只读。DNS 预检与实际连接仍有重新解析窗口，当前运行范围是本机和受信配置。密钥从环境变量或本地 `.env` 加载，轨迹记录前执行脱敏。详见 [AGENTS.md](AGENTS.md) 和 [docs/DESIGN.md](docs/DESIGN.md)。
-
-## 许可证
-
-项目自身许可证尚待正式开发前确定。第三方组件分别受其 Apache-2.0、MIT 等许可证约束；在许可证确定前，不对外发布打包产物。
+- 面向本机单用户和受信配置。公网 REST 工具限只读。DNS 预检与实际连接之间仍有重新解析窗口。
+- Swagger 2.0 兼容范围为基础 JSON 子集。复杂认证、formData、文件上传、多租户和分布式状态属于范围外。
+- 工作台以纯文本显示模型回答。原生 stdio 由受信本地配置启动，拥有本机用户权限。
+- 公开服务可能限流、响应变化或临时不可用。本批数据用于项目验收，不能代表通用 Agent 能力。
+- 第三方归属见 [NOTICE.md](NOTICE.md)。项目自身的开源许可证待权利人选择。
