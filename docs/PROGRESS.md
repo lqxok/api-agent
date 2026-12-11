@@ -1,0 +1,88 @@
+# API-Agent 开发进度
+
+最后更新：**2026-12-11**
+
+## 1. 当前状态
+
+阶段：**Stage 0 本地验收通过，等待 DeepSeek 凭据完成 Live 验证。**
+
+规划已获审核。已初始化 Git，锁定 Windows Python 3.11 环境，并通过 OpenAPI 到 LangChain Tool 的进程内集成测试。按用户要求，缺少 API Key 时在当前阶段停下。
+
+## 2. 已完成
+
+- [x] 检查初始工作区（空目录、未初始化 Git）。
+- [x] 核对 FastMCP 官方文档、主干源码、OpenAPI 测试、包元数据与 Apache-2.0 许可证。
+- [x] 核对独立 LangChain MCP Adapters 0.3.2 源码、测试、MIT 许可证和归档状态。
+- [x] 核对当前 LangChain 内置 `langchain.mcp` 迁移路径与 beta 状态。
+- [x] 核对 RestGPT planner/selector/caller/parser 代码、迭代上限、依赖方式、测试缺失与 MIT 许可证。
+- [x] 核对 DeepSeek 当前 OpenAI-compatible Tool Calls 文档及参数仍需本地校验的要求。
+- [x] 核对 GitHub 官方 OpenAPI 描述和 Open-Meteo 官方 OpenAPI 3.1 规范。
+- [x] 完成 PRD、技术设计、阶段计划、评测公式和仓库协作规范。
+- [x] 建立 Stage 0 Python 项目、依赖锁文件、适配层和测试。
+- [x] 验证 OpenAPI 3.0 fixture 经 FastMCP 转为 LangChain Tool 后能通过 Mock HTTP 请求返回成功结果和脱敏错误。
+- [ ] 用实际 DeepSeek 凭据验证原生 Tool Call 和 `tool_call_id` 回传。
+
+## 3. 关键技术决策
+
+| ID | 决策 | 状态 | 依据 |
+| --- | --- | --- | --- |
+| D-001 | FastMCP 4.2.8 作为 OpenAPI 3.x→MCP 与 HTTP 参数映射底座 | Stage 0 已验证 | Python 3.11 Windows 进程内调用通过，完整映射留给 Stage 2 |
+| D-002 | 使用 LangChain 1.6.0 内置 `langchain.mcp` | Stage 0 已验证 | 实测 `args_schema`、`ToolMessage.status`、调用 ID 与结构化结果字典 |
+| D-003 | LangGraph 1.3.2 显式有界 StateGraph | Accepted | 需要精确错误/预算/终止路由 |
+| D-004 | `langchain-openai` 连接 DeepSeek，所有模型配置走环境变量 | Accepted for spike | DeepSeek 官方 OpenAI-compatible API |
+| D-005 | 执行 Schema 与模型 Schema 分离 | Accepted | DeepSeek strict/schema 支持子集与完整 OAS Schema 不等价 |
+| D-006 | 内存 registry + JSONL trace，不引入数据库 | Accepted | 一天 MVP、单进程、可评测 |
+| D-007 | RestGPT 仅作思想参考，不依赖/Fork | Accepted | 旧依赖、硬编码场景、非结构化调用、安全/测试不足 |
+| D-008 | Swagger 2.0 降为 P1 基础转换 | Accepted | FastMCP 无已核实原生支持；完整转换超出一天 |
+| D-009 | P0 使用 CLI；Web 工作台在 P1 | Accepted | 优先保证真实调用、安全和测试 |
+
+## 4. Stage 0 依赖与测试结果
+
+| 包 | 实际版本 | 状态 |
+| --- | --- | --- |
+| Python | 3.11.15 | Windows 10 x64，构建号 19045 |
+| fastmcp | 4.2.8 | 已安装并验证 |
+| langchain[mcp] | 1.6.0 | 已安装并验证进程内适配 |
+| langgraph | 1.3.2 | `StateGraph` import 通过 |
+| langchain-openai | 1.8.8 | 本地配置检查通过，Live 待验证 |
+
+`uv sync --frozen --offline`、`uv lock --check --offline` 和 Ruff 均通过。`pytest -m 'not live' -q` 为 4 项确定性测试、1 项 Mock 集成测试通过，1 项 Live 用例未选中。启用 Live 后，DeepSeek 用例因缺少 `DEEPSEEK_API_KEY` 跳过，未发出模型请求。`langchain.mcp` 发出预期的 beta 警告。
+
+Windows 中文路径下，普通 editable `.pth` 未能加载项目包。Stage 0 使用 Hatch 的 exact editable 模式和 `editables==0.5` 导入钩子修复，冻结环境下已复测。
+
+## 5. 待解决/未核实问题
+
+| ID | 问题 | 关闭条件 | 计划阶段 |
+| --- | --- | --- | --- |
+| O-001 | FastMCP 4.2.8 与 `langchain.mcp` 的 Windows in-process 生命周期和结果形态 | 已通过 Mock 集成测试 | Stage 0 |
+| O-002 | FastMCP Tool Schema 发给当前 DeepSeek 时的关键词兼容范围 | 多种最小 Schema bind_tools Live/contract test | Stage 0–1 |
+| O-003 | DeepSeek thinking tool calls 的 `reasoning_content` 是否被当前 LangChain 完整回传 | thinking Live 两轮通过；否则保持关闭 | Stage 0/后续 |
+| O-004 | 受控 `httpx2` client 能否做到 DNS pinning/每跳校验 | transport spike 与恶意解析测试 | Stage 1 |
+| O-005 | GitHub bundled spec 的导入耗时/内存/Tool 数 | 固定版本 benchmark + 筛选配置 | Stage 5 |
+| O-006 | Open-Meteo query 数组实际序列化与规范一致性 | Live request + server accepted params | Stage 5 |
+| O-007 | Swagger 2.0 基础转换支持范围 | fixture 列表通过，unsupported 可见 | Stage 6 |
+| O-008 | 项目自身许可证 | 用户选择并添加 LICENSE | Stage 0 前/中 |
+
+## 6. 恢复条件
+
+在项目根目录的本地 `.env` 或运行环境中设置 `DEEPSEEK_API_KEY` 和 `DEEPSEEK_MODEL`。恢复后先执行 Stage 0 Live 用例，再按阶段门禁推进 Stage 1–5。P0 通过后先做 Web 工作台。
+
+## 7. 阶段看板
+
+| Stage | 状态 | 测试 | Git 检查点 |
+| --- | --- | --- | --- |
+| 第一阶段：调研与规划 | 已审核 | 文档链接与交付清单已核查 | 纳入 Stage 0 基线 |
+| Stage 0：基线/Spike | 本地通过，Live 待凭据 | 5 passed，DeepSeek 1 skipped | `stage-0: establish compatible project baseline` |
+| Stage 1：安全导入/Registry | Not started | Not run | Not created |
+| Stage 2：HTTP 执行 | Not started | Not run | Not created |
+| Stage 3：DeepSeek/LangGraph | Not started | Not run | Not created |
+| Stage 4：Trace/纠错 | Not started | Not run | Not created |
+| Stage 5：P0 Live/评测 | Not started | Not run | Not created |
+| Stage 6：P1 | Not started | Not run | Not created |
+
+## 8. 真实性声明
+
+- 当前测试证据覆盖 Stage 0 本地基线。Live API 结果与评测指标为 N/A。
+- 文档中的性能数值是设计预算，不是实测结果。
+- README 所有产品能力均标为 Planned。
+- 调研用临时克隆已清理。

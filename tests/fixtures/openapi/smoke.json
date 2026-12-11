@@ -1,0 +1,25 @@
+{
+  "openapi": "3.0.3",
+  "info": {"title": "Dependency smoke", "version": "1"},
+  "servers": [{"url": "https://smoke.example.test"}],
+  "paths": {
+    "/items/{item_id}": {
+      "get": {
+        "operationId": "get_item",
+        "summary": "Get a test item by ID",
+        "parameters": [
+          {"name": "item_id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Item",
+            "content": {"application/json": {"schema": {
+              "type": "object", "required": ["item_id"], "properties": {"item_id": {"type": "integer"}}
+            }}}
+          },
+          "404": {"description": "Unknown item"}
+        }
+      }
+    }
+  }
+}
