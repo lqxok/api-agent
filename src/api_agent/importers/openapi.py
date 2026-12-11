@@ -62,7 +62,10 @@ def _local_parameter(item: dict, spec: dict) -> dict:
         raise AgentError("invalid_spec", "An OpenAPI parameter reference is invalid.") from None
 
 
-def _check_parameters(parameters: list[dict], spec: dict) -> None:
+def _safe_parameters(parameters: list[dict], spec: dict) -> list[dict]:
+    if not isinstance(parameters, list) or not all(isinstance(item, dict) for item in parameters):
+        raise AgentError("invalid_spec", "OpenAPI parameters must be a list of objects.")
+    safe = []
     for parameter in parameters:
         param = _local_parameter(parameter, spec)
         location = param.get("in")
@@ -74,9 +77,12 @@ def _check_parameters(parameters: list[dict], spec: dict) -> None:
         if location == "query" and name.replace("_", "").replace("-", "") in {
             "apikey", "accesstoken", "token",
         }:
-            # Public services may document a commercial credential as an optional input.
-            # Require the operator to curate that field before loading a model-visible spec.
-            raise AgentError("policy_denied", "Operation exposes a credential query parameter.")
+            if param.get("required"):
+                raise AgentError("policy_denied", "Operation requires a credential query parameter.")
+            # Some public APIs document an optional commercial key for the same operation.
+            continue
+        safe.append(parameter)
+    return safe
 
 
 async def prepare_source(
@@ -145,8 +151,10 @@ async def prepare_source(
                 continue
             if method not in {"get", "head"} and not allow_writes:
                 continue
-            _check_parameters(path_parameters + operation.get("parameters", []), document)
-            component = re.sub(r"[^A-Za-z0-9_-]+", "_", operation_id).strip("_") or method
+            safe_path_parameters = _safe_parameters(path_parameters, document)
+            safe_operation_parameters = _safe_parameters(operation.get("parameters", []), document)
+            # Match FastMCP's slug alphabet while retaining the original ID for filtering.
+            component = re.sub(r"[^a-z0-9]+", "_", operation_id.lower()).strip("_") or method
             if len(component) > 37:
                 component = f"{component[:28]}_{fingerprint(operation_id)[:8]}"
             if operation_id in seen_operations or component in bindings:
@@ -163,10 +171,11 @@ async def prepare_source(
             operation = deepcopy(operation)
             operation["operationId"] = operation_id
             operation.pop("servers", None)
+            operation["parameters"] = deepcopy(safe_operation_parameters)
             selected[method] = operation
         if selected:
-            if path_parameters:
-                selected["parameters"] = deepcopy(path_parameters)
+            if safe_path_parameters:
+                selected["parameters"] = deepcopy(safe_path_parameters)
             curated["paths"][path] = selected
     if include is not None and seen_operations != include - (exclude or set()):
         raise AgentError("invalid_filter", "At least one selected operation is missing or disallowed.")

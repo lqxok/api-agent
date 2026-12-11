@@ -1,0 +1,18 @@
+allowed_hosts:
+  - raw.githubusercontent.com
+  - api.github.com
+  - api.open-meteo.com
+  - geocoding-api.open-meteo.com
+sources:
+  - id: github
+    spec: https://raw.githubusercontent.com/github/rest-api-description/601d38e6d1ede5c41c063b66321f0fc997f75c3d/descriptions/api.github.com/api.github.com.json
+    base_url: https://api.github.com
+    include: [users/get-by-username]
+    max_spec_bytes: 33554432
+  - id: weather
+    spec: https://raw.githubusercontent.com/open-meteo/open-meteo/72b2d43c31659aace30aeebefa9dbeffbbfa72e6/openapi/forecast.yml
+    base_url: https://api.open-meteo.com
+    include: [get_/v1/forecast]
+  - id: geo
+    spec: open-meteo-geocoding.yaml
+    include: [search_cities]

@@ -49,3 +49,26 @@ async def test_unsupported_version_and_missing_filter_are_rejected():
         await prepare_source({"swagger": "2.0"}, "catalog", POLICY)
     with pytest.raises(AgentError, match="missing or disallowed"):
         await prepare_source(fixture_spec(), "catalog", POLICY, include={"missing"})
+
+
+@pytest.mark.asyncio
+async def test_optional_commercial_key_is_never_a_model_argument():
+    spec = fixture_spec()
+    op = spec["paths"]["/items/{item_id}"]["get"]
+    key = {"name": "apikey", "in": "query", "schema": {"type": "string"}}
+    op["parameters"].append(key)
+    source = await prepare_source(spec, "catalog", POLICY)
+    assert "apikey" not in source.tools[0].execution_schema["properties"]
+    assert "apikey" not in source.tools[0].model_schema["properties"]
+    key["required"] = True
+    with pytest.raises(AgentError, match="credential query"):
+        await prepare_source(spec, "catalog", POLICY)
+
+
+@pytest.mark.asyncio
+async def test_qualified_operation_id_matches_fastmcp_slug():
+    spec = fixture_spec()
+    spec["paths"]["/items/{item_id}"]["get"]["operationId"] = "items/Get-by-ID"
+    source = await prepare_source(spec, "catalog", POLICY, include={"items/Get-by-ID"})
+    assert source.tools[0].name == "catalog_items_get_by_id"
+    assert source.tools[0].binding.operation_id == "items/Get-by-ID"

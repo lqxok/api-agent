@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info:
+  title: Open-Meteo Geocoding API
+  version: '1'
+  description: Minimal read-only client contract based on the Open-Meteo geocoding documentation.
+  contact:
+    url: https://open-meteo.com/en/docs/geocoding-api
+servers:
+  - url: https://geocoding-api.open-meteo.com
+paths:
+  /v1/search:
+    get:
+      operationId: search_cities
+      description: Find a city's WGS84 latitude and longitude by name.
+      parameters:
+        - {name: name, in: query, required: true, schema: {type: string, minLength: 2}}
+        - {name: count, in: query, schema: {type: integer, minimum: 1, maximum: 5}}
+        - {name: countryCode, in: query, schema: {type: string, minLength: 2, maxLength: 2}}
+      responses:
+        '200':
+          description: Matching locations and their coordinates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, latitude, longitude]
+                      properties:
+                        name: {type: string}
+                        latitude: {type: number}
+                        longitude: {type: number}

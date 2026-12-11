@@ -5,6 +5,8 @@ import asyncio
 import json
 from dataclasses import asdict
 from pathlib import Path
+from time import perf_counter
+from uuid import uuid4
 
 from api_agent.adapters.deepseek import deepseek_model
 from api_agent.agent.graph import Agent
@@ -19,7 +21,7 @@ from api_agent.observability.trace import TraceWriter
 from api_agent.registry.registry import Registry
 
 
-async def load_catalog(config: Path) -> tuple[Registry, URLPolicy]:
+async def load_catalog(config: Path, *, trace: TraceWriter | None = None) -> tuple[Registry, URLPolicy]:
     """Build a catalog from operator-selected sources and exact HTTPS hosts."""
     settings = await load_spec(config, URLPolicy(), root=config.parent.resolve())
     hosts = settings.get("allowed_hosts", [])
@@ -39,17 +41,36 @@ async def load_catalog(config: Path) -> tuple[Registry, URLPolicy]:
         ):
             raise AgentError("invalid_config", "include must be a list of operation IDs.")
         spec_path = source["spec"]
-        spec = await load_spec(spec_path, policy, root=config.parent.resolve())
-        registry.register(await prepare_source(
-            spec, source["id"], policy, base_url=source.get("base_url"),
-            include=set(include) if include is not None else None,
-        ))
+        limit = source.get("max_spec_bytes", 10 * 1024**2)
+        if type(limit) is not int or not 1 <= limit <= 32 * 1024**2:
+            raise AgentError("invalid_config", "max_spec_bytes must be between 1 byte and 32 MiB.")
+        import_id = str(uuid4())
+        started = perf_counter()
+        try:
+            spec = await load_spec(spec_path, policy, root=config.parent.resolve(), max_bytes=limit)
+            fetched = perf_counter()
+            imported = await prepare_source(
+                spec, source["id"], policy, base_url=source.get("base_url"),
+                include=set(include) if include is not None else None,
+            )
+            registry.register(imported)
+        except AgentError as error:
+            if trace:
+                trace.write(import_id, "import_failed", source=source["id"], error=error.code)
+            raise
+        if trace:
+            trace.write(
+                import_id, "import_completed", source=imported.source_id,
+                source_hash=imported.document_hash, tool_count=len(imported.tools),
+                spec_fetch_ms=(fetched - started) * 1000, spec_convert_ms=(perf_counter() - fetched) * 1000,
+            )
     return registry, policy
 
 
 async def _main(args: argparse.Namespace) -> int:
-    registry, policy = await load_catalog(Path(args.config).resolve())
+    config = Path(args.config).resolve()
     if args.command == "catalog":
+        registry, _ = await load_catalog(config)
         print(json.dumps([{
             "source": source.source_id,
             "tools": [{"name": tool.name, "model_compatible": tool.model_compatible,
@@ -59,7 +80,9 @@ async def _main(args: argparse.Namespace) -> int:
     settings = Settings()
     model = deepseek_model(settings)
     secrets = (settings.deepseek_api_key.get_secret_value(),) if settings.deepseek_api_key else ()
-    agent = Agent(registry, Executor(policy), model, trace=TraceWriter(Path(args.trace_dir), secrets=secrets))
+    trace = TraceWriter(Path(args.trace_dir), secrets=secrets)
+    registry, policy = await load_catalog(config, trace=trace)
+    agent = Agent(registry, Executor(policy), model, trace=trace)
     result = await agent.run(args.task, source_ids=set(args.source) if args.source else None)
     print(json.dumps(redact(asdict(result), secrets=secrets), ensure_ascii=False, indent=2))
     return 0 if result.termination == "completed" else 1

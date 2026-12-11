@@ -4,7 +4,7 @@
 
 ## 1. 当前状态
 
-阶段：**Stage 4 通过，进入 P0 真实 API 验收。**
+阶段：**P0 验收通过，下一项为本地 Web 工作台。**
 
 DeepSeek Live 冒烟已通过。Stage 1 支持受信目录和允许名单 URL 的 OpenAPI 3.0/3.1 导入、模型 Schema 投影与完整执行 Schema、来源筛选、原子替换和隔离快照。
 
@@ -25,6 +25,8 @@ DeepSeek Live 冒烟已通过。Stage 1 支持受信目录和允许名单 URL �
 - [x] Stage 2 通过请求层断言验证 Path、Query、Header 和 JSON Body 映射。新增第二份规范后，同一执行器经真实 loopback HTTP 调用新接口。非 Live 共 30 项通过。
 - [x] Stage 3 的 5 项指定本地测试通过。DeepSeek 两步 Live 用例通过 1 项，模型将第一个 HTTP 服务生成的随机 ID 用于第二个独立 HTTP 服务，两个服务均为真实 loopback 连接。
 - [x] Stage 4 的非 Live 套件 40 项通过。一次参数纠错可继续运行，第二次失败触发上限，写请求超时不会重发。两步 DeepSeek Live 复测通过，生成脱敏 JSONL 轨迹。
+- [x] Stage 5 完整验收为 43 项非 Live 测试通过，覆盖率 78%，5 项 Live 测试通过。真实 GitHub 只读查询、Open-Meteo 数组查询和 HTTP 400、DeepSeek 原生 Function Calling 及多步调用均已执行。
+- [x] 在同一 Agent 实例创建之后，向 Registry 新增天气源。模型把地理编码 API 的经纬度传给新注册的预报 API 并获得真实结果。首轮 pilot 的工具选择 2/2、参数 4/4、Schema 断言 5/5。每轮各自产生可追溯报告，数据规模不足以作排名或稳定性能推断。
 
 ## 3. 关键技术决策
 
@@ -80,13 +82,14 @@ Windows 中文路径下，普通 editable `.pth` 未能加载项目包。Stage 0
 | Stage 1：安全导入/Registry | 通过 | 非 Live 23 passed，Ruff 通过 | `stage-1: add secure OpenAPI import and registry` |
 | Stage 2：HTTP 执行 | 通过 | 非 Live 30 passed，含 Mock 与真实 loopback HTTP | `e8f9e2b` |
 | Stage 3：DeepSeek/LangGraph | 通过 | 指定非 Live 5 passed，DeepSeek Live 1 passed | `2ff2793` |
-| Stage 4：Trace/纠错 | 通过 | 非 Live 40 passed，两步 DeepSeek Live 复测 1 passed | `stage-4: add safe traces and limited correction` |
-| Stage 5：P0 Live/评测 | Not started | Not run | Not created |
+| Stage 4：Trace/纠错 | 通过 | 非 Live 40 passed，两步 DeepSeek Live 复测 1 passed | `21f2bcb` |
+| Stage 5：P0 Live/评测 | 通过 | 非 Live 43 passed，覆盖率 78%；Live 5 passed | `mvp-p0` |
 | Stage 6：P1 | Not started | Not run | Not created |
 
 ## 8. 真实性声明
 
-- 当前测试证据包含 Stage 0 DeepSeek Live 和 Stage 1 的离线工程验证。P0 任务评测指标仍为 N/A。
+- 初次公开验收保留了 GitHub `result` 包装和 Open-Meteo 连接失败的轨迹。修复结果包装兼容后全量复跑通过，HTTP 400 是实测上游响应。
+- 脱敏 Live 轨迹位于 `data/traces/live/`，逐次 pilot 报告位于 `data/evaluations/`。
 - 文档中的性能数值是设计预算，不是实测结果。
-- README 所有产品能力均标为 Planned。
+- README 区分已验收 P0 和待实现的 P1 能力。
 - 调研用临时克隆已清理。

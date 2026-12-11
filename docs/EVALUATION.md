@@ -284,3 +284,9 @@ Mock 证明工程控制流，不代表真实模型准确率。
 - 无 secret 泄漏测试通过。
 
 Live 模型不预设虚假的目标数值。P0 完成要求：每个计划场景至少有真实 run，指标按公式报告，并能从失败轨迹解释问题。积累至少 20 个稳定 case 后，再在后续版本设定例如任务完成率目标。
+
+## 12. P0 公开 API Pilot
+
+`tests/live/test_public_agent.py` 使用同一 Agent 实例和动态 Registry，先列出地理编码工具，再新增预报工具。验收比较预报请求里的经纬度和地理编码返回值，并检查真正获得逐小时温度。每次执行保存独立的脱敏轨迹和带分母的 JSON 报告。`tests/live/test_github.py` 与 `tests/live/test_open_meteo.py` 独立验证官方契约的只读请求和上游错误。
+
+本轮报告保存在 `data/evaluations/`，轨迹在 `data/traces/live/`。每份报告是单个任务的一次观测，报告 `low_sample` 延迟标签，失败用例和外部错误保留在本地记录中。

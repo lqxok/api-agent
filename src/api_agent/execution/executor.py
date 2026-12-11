@@ -49,6 +49,27 @@ class LimitedStream(httpx2.AsyncByteStream):
         await self.stream.aclose()
 
 
+class ObservedTransport(httpx2.AsyncBaseTransport):
+    """Keep safe transport error codes across the masked FastMCP boundary."""
+
+    def __init__(self, transport: httpx2.AsyncBaseTransport) -> None:
+        self.transport = transport
+        self.failure: AgentError | None = None
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        try:
+            return await self.transport.handle_async_request(request)
+        except httpx2.TimeoutException:
+            self.failure = AgentError("tool_timeout", "The upstream connection or request timed out.")
+            raise self.failure from None
+        except httpx2.RequestError:
+            self.failure = AgentError("upstream_unreachable", "Unable to reach the upstream service.")
+            raise self.failure from None
+
+    async def aclose(self) -> None:
+        await self.transport.aclose()
+
+
 class Executor:
     """Dispatch schema-validated arguments against an immutable run snapshot."""
 
@@ -73,7 +94,9 @@ class Executor:
         sent = False
         error = None
         status = None
+        upstream_response = None
         limited_stream = None
+        transport = ObservedTransport(self.transport or httpx2.AsyncHTTPTransport(trust_env=False))
 
         async def guard(request: httpx2.Request) -> None:
             nonlocal sent, error
@@ -91,8 +114,9 @@ class Executor:
             request.headers["Accept-Encoding"] = "identity"
 
         async def check(response: httpx2.Response) -> None:
-            nonlocal status, error, limited_stream
+            nonlocal status, error, limited_stream, upstream_response
             status = response.status_code
+            upstream_response = response
             if not 200 <= status < 300:
                 error = AgentError(
                     "upstream_error", f"Upstream returned HTTP {status}.",
@@ -120,7 +144,7 @@ class Executor:
         }
         try:
             async with asyncio.timeout(self.timeout), self.policy.http_client(
-                base_url=source.base_url, transport=self.transport
+                base_url=source.base_url, transport=transport
             ) as client:
                 client.event_hooks["request"].insert(0, guard)
                 client.event_hooks["response"].append(check)
@@ -138,6 +162,14 @@ class Executor:
                         if result.artifact and "structured_content" in result.artifact
                         else result.content
                     )
+                    # FastMCP wraps union/non-object response schemas for the MCP protocol.
+                    # Check against the bounded wire body to distinguish it from a real "result" field.
+                    if isinstance(content, dict) and set(content) == {"result"} and upstream_response:
+                        try:
+                            if upstream_response.json() == content["result"]:
+                                content = content["result"]
+                        except ValueError:
+                            pass
                     return ToolResult(content, status, (perf_counter() - started) * 1000)
         except TimeoutError:
             raise AgentError("tool_timeout", "The tool exceeded its time budget.") from None
@@ -146,4 +178,6 @@ class Executor:
                 raise error from None
             if limited_stream is not None and limited_stream.exceeded:
                 raise AgentError("response_too_large", "Upstream response exceeded the byte limit.") from None
+            if transport.failure is not None:
+                raise transport.failure from None
             raise AgentError("tool_failed", "FastMCP could not complete the request.") from None

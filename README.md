@@ -6,11 +6,9 @@ API-Agent 是一个面向 AI Agent 开发实习求职展示的个人项目。它
 
 ## 当前状态
 
-**Stage 0 — 工程基线与依赖验证。**
+Python 3.11 命令行版本已支持 OpenAPI 3.x 导入、双层 Schema、动态工具注册、受控 HTTP 请求、DeepSeek 多步调用、有限纠错及 JSONL 轨迹。阶段验收和实测结果见 [docs/PROGRESS.md](docs/PROGRESS.md)。
 
-仓库包含 Python 3.11 锁定环境、FastMCP / LangChain MCP / DeepSeek 适配代码及冒烟测试。下列产品能力均为 **Planned**，验收状态见 [docs/PROGRESS.md](docs/PROGRESS.md)。
-
-## 运行 Stage 0 检查
+## 本地运行
 
 在项目根目录使用 PowerShell 和 `uv`：
 
@@ -18,26 +16,30 @@ API-Agent 是一个面向 AI Agent 开发实习求职展示的个人项目。它
 uv sync --frozen
 uv run --frozen ruff check .
 uv run --frozen pytest -m 'not live' -q
+uv run --frozen api-agent --config configs/sources.example.yaml catalog
 ```
 
-实测 DeepSeek 时，将 `.env.example` 复制为本地 `.env`，填入 `DEEPSEEK_API_KEY` 和所用的 `DEEPSEEK_MODEL`。`.env` 已被 Git 忽略。再运行：
+调用 DeepSeek 前，将 `.env.example` 复制为本地 `.env`，填入 `DEEPSEEK_API_KEY` 和 `DEEPSEEK_MODEL`。`.env` 已被 Git 忽略。
+
+```powershell
+uv run --frozen api-agent --config configs/sources.example.yaml run --source geo --source weather "先从地理编码服务查询德国柏林的坐标，再用返回坐标查询当天逐小时气温。"
+```
+
+公开 API 和模型验收由以下命令显式启动。实际模型调用使用现有 DeepSeek API 额度。
 
 ```powershell
 $env:RUN_LIVE_TESTS = '1'
-uv run --frozen pytest tests/live/test_deepseek_smoke.py -m live -q -rs
+uv run --frozen pytest tests/live -m live -q -rs
 Remove-Item Env:RUN_LIVE_TESTS
 ```
 
+默认将可复查的脱敏 run 轨迹写入 `data/traces/`，Live 测试轨迹保存在 `data/traces/live/`，pilot 评测 JSON 写入 `data/evaluations/`。这些文件均由 Git 忽略。
+
 ## Planned 功能
 
-- OpenAPI 3.0/3.1 文档导入与工具自动生成；
-- 动态工具注册和多来源统一目录；
-- Path、Query、Header、Cookie、Body 参数映射与本地校验；
-- DeepSeek Function Calling + LangGraph 多步骤执行；
-- 参数错误反馈、有限纠错和循环上限；
-- JSONL 执行轨迹与确定性/Mock/Live 分层评测；
+- 简洁 Web 工作台；
 - Swagger 2.0 基础适配和原生 MCP 接入；
-- 简洁 Web 工作台。
+- 包含数据集运行和聚合报告的完整评测入口。
 
 ## 规划架构
 
@@ -77,7 +79,7 @@ OpenAPI 3.x / Swagger 2.0 / MCP Server
 ## 计划验证场景
 
 - Open-Meteo 官方 OpenAPI 3.1 规范：Query 数组、真实天气请求与错误响应；
-- GitHub 官方 REST OpenAPI 规范：大型规范导入、Header、Path、认证与多步任务；
+- GitHub 官方 REST OpenAPI 规范：固定版本导入、按 operationId 筛选、Path 和公开只读接口；
 - 本地测试服务：JSON Body、自定义 Header、Swagger 2.0、参数冲突、4xx/5xx、超时与循环上限；
 - DeepSeek Live：真实工具选择、参数生成和多轮 Function Calling。
 
@@ -92,7 +94,7 @@ OpenAPI 3.x / Swagger 2.0 / MCP Server
 
 ## 安全原则
 
-默认只允许访问显式配置的 HTTPS API 主机；拒绝模型生成任意 URL、私网/保留地址和未授权重定向。密钥只从环境变量读取并在日志中脱敏。详见 [AGENTS.md](AGENTS.md) 和 [docs/DESIGN.md](docs/DESIGN.md)。
+默认只允许访问显式配置的 HTTPS API 主机。每次调用验证已注册的方法、origin 和路由形状，拒绝自动重定向；公开工具限只读。DNS 预检与实际连接仍有重新解析窗口，当前运行范围是本机和受信配置。密钥从环境变量或本地 `.env` 加载，轨迹记录前执行脱敏。详见 [AGENTS.md](AGENTS.md) 和 [docs/DESIGN.md](docs/DESIGN.md)。
 
 ## 许可证
 
