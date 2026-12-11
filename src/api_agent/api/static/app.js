@@ -90,7 +90,12 @@ byId("run-form").addEventListener("submit", async (event) => {
     const sources = Array.from(document.querySelectorAll('[name="source"]:checked'), (input) => input.value);
     if (!sources.length) throw new Error("Select at least one source.");
     const result = await api("/api/runs", {task: byId("task").value, sources});
-    answer.textContent = result.answer || result.termination;
+    if (result.answer_html) {
+      // Only insert HTML from the server's Markdown sanitizer.
+      answer.innerHTML = result.answer_html;
+    } else {
+      answer.textContent = result.answer || result.termination;
+    }
     answer.hidden = false;
     write("run-status", result.termination + " · " + Math.round(result.latency_ms) + " ms");
     write("run-id", result.run_id);

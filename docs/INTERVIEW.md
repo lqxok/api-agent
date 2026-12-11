@@ -50,7 +50,7 @@ API-Agent 将 OpenAPI、Swagger 和原生 MCP 接入同一个工具目录。Deep
 22. **原生 MCP 与 OpenAPI 要怎样区分？** Registry binding 标识执行方式。OpenAPI 分支呼叫 FastMCP 的 REST 包装工具，原生分支重连固定 server 后用 MCP 协议调用。[executor.py](../src/api_agent/execution/executor.py#L87)
 23. **为什么不从网页接受 stdio 命令？** stdio 会启动有当前用户权限的进程，只能由操作者在受信配置里指定脚本和批准的工具名。Web 导入只读取 API 文件内容。[cli.py](../src/api_agent/cli.py#L77) · [app.py](../src/api_agent/api/app.py#L88)
 24. **为什么没有把工作台部署到公网？** 它是单用户本地界面，依赖 loopback、Host 和 Origin 检查，没有账号隔离或公网服务所需的防护。[app.py](../src/api_agent/api/app.py#L31) · [cli.py](../src/api_agent/cli.py#L199)
-25. **前端怎样防止工具内容变成脚本？** 工具详情、模型回答和轨迹以 `textContent` 渲染，页面再加只允许同源资源的 CSP。[app.js](../src/api_agent/api/static/app.js) · [app.py](../src/api_agent/api/app.py#L64)
+25. **工作台怎样安全地显示模型 Markdown？** 服务端先脱敏，再禁用原始 HTML 解析，并通过 nh3 白名单清理渲染结果。前端仅在回答区插入已清理的 HTML，工具详情和轨迹用 `textContent`，页面保留 CSP。[markdown.py](../src/api_agent/api/markdown.py#L7) · [app.js](../src/api_agent/api/static/app.js) · [app.py](../src/api_agent/api/app.py#L64)
 26. **轨迹里保存什么？** 记录来源哈希、模型轮次、实际工具参数、时延和终止原因。写入前脱敏，日志不可写时不会因重试日志而重跑工具。[graph.py](../src/api_agent/agent/graph.py#L73) · [trace.py](../src/api_agent/observability/trace.py#L26)
 27. **怎样算工具选择准确率？** 用实际调用与 gold 在相同序号处计算命中数，分母为预期调用数，缺失计错，额外调用由序列精确指标及额外次数展示。[suite.py](../src/api_agent/evaluation/suite.py#L42)
 28. **任务完成率与参数正确率有什么不同？** 前者由客观结果断言和结束状态决定，后者逐字段核对预期值或前序响应。一个运行可能完成但有多余工具选择或非关键参数错位。[suite.py](../src/api_agent/evaluation/suite.py#L42)

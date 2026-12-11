@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "A bounded tool-calling agent for OpenAPI and MCP sources"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE.md"]
 dependencies = [
     "fastmcp==4.2.8",
     "langchain[mcp]==1.6.0",
@@ -21,6 +23,8 @@ dependencies = [
     "pyyaml==6.0.4",
     "starlette==1.10.0",
     "uvicorn==0.56.0",
+    "markdown-it-py==4.3.0",
+    "nh3==0.3.8",
 ]
 
 [dependency-groups]

@@ -25,14 +25,15 @@
 | 动态注册和硬编码 | Registry 先验证容量和冲突，再替换目录。运行快照独立。浏览器新增 GitHub 工具和动态评测用例均经相同路径，Agent 核心只按快照工具名查找，无 GitHub、天气和固定任务链逻辑。[registry.py](../src/api_agent/registry/registry.py#L17) · [graph.py](../src/api_agent/agent/graph.py#L58) |
 | 参数校验 | 冻结评测前增加未声明顶层字段拒绝和 JSON Schema 标准格式检查。执行仍用完整 Schema。显式允许的附加属性和组合 Schema 按声明解释。[validation.py](../src/api_agent/execution/validation.py#L66) |
 | 请求与错误 | 执行器核对 method、origin、path shape，拒绝重定向和受保护请求头。审计中增加对多次解码后分隔符、点段和控制字符的拒绝。HTTP 状态保留在受控异常中，响应限长。只读可纠正错误允许一次反馈，写超时无自动重发。[executor.py](../src/api_agent/execution/executor.py#L87) · [graph.py](../src/api_agent/agent/graph.py#L84) |
-| 浏览器边界 | 默认 loopback、TrustedHost、跨站 Origin 拒绝、正文限制和同源 CSP。审计中将含非法 Unicode 代理码位的上传内容归一为表单错误。模型输出和工具内容走纯文本 DOM 渲染，截图里可以看到 Markdown 表格符号原样显示。[app.py](../src/api_agent/api/app.py#L31) · [app.js](../src/api_agent/api/static/app.js) |
+| 浏览器边界 | 默认 loopback、TrustedHost、跨站 Origin 拒绝、正文限制和同源 CSP。审计中将含非法 Unicode 代理码位的上传内容归一为表单错误。工具详情和轨迹以纯文本显示。发布候选版先对回答脱敏，经 markdown-it-py 解析和 nh3 清理，再交由前端展示。[app.py](../src/api_agent/api/app.py) · [markdown.py](../src/api_agent/api/markdown.py) · [app.js](../src/api_agent/api/static/app.js) |
 | 日志与凭据 | JSONL 写入前对常见敏感字段、已知凭据和字符串形式的 token 脱敏。工作区交付文件、可达 Git 历史和本地诊断日志通过实际密钥与常见格式扫描。截图已人工检查。[trace.py](../src/api_agent/observability/trace.py#L26) · [redaction.py](../src/api_agent/observability/redaction.py) |
 
 剩余边界包括 DNS 预检与连接之间的重新解析窗口、受信 stdio 脚本的本机用户权限、对陌生明文秘密的脱敏覆盖有限，以及工具结果可能影响模型判断。生产级多租户、网络隔离和公网安全部署不在验收范围。
 
 ## 发布准备
 
-- `uv.lock` 冻结检查和安装环境一致性检查通过。直接依赖许可证记录在 [NOTICE.md](../NOTICE.md)。
-- `.git` 对象库中有一份含当前 DeepSeek 密钥的未引用 `.env` 副本。Git 索引、refs 可达历史及 reflog 均未引用它。公开展示使用提交快照或普通 Git 推送，不分发整个工作目录、`.git` 或 `.env`。本地遗留对象及其凭据轮换由持有人处理。
-- 工作区没有配置 Git 远端。最终交付是本地提交。项目本身的开源许可证由权利人确定。
+- `uv.lock` 冻结检查和安装环境一致性检查通过。Wheel 已验证含 MIT 元数据、[LICENSE](../LICENSE) 和 [NOTICE.md](../NOTICE.md)，第三方依赖保留各自的随包许可。
+- 精确删除了曾含 DeepSeek 密钥的未引用 `.env` blob，以及引用它的不可达树。正常提交、引用、reflog 和其余对象保留，`git fsck --full` 通过。提交、对象库、评测报告、日志、截图数据和截图离线 OCR 文本已用已知凭据及常见格式核对。忽略的本机 `.env` 由持有人轮换。
+- Edge 以脚本模型验证表格、代码、链接和轨迹正常显示，原始 HTML 与嵌入图片不生成活动元素。57 项非 Live 回归通过，覆盖率为 75%。本轮安全回归未调用 DeepSeek，原有两张 Live 截图和正式评测数据保留。
+- 工作区没有配置 Git 远端。当前版本为本地提交，GitHub 发布待确认。
 - 评测原始轨迹和报告保留在本地忽略目录。提交内容包括冻结用例、汇总指标、公开界面截图和可复现代码。

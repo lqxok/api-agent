@@ -4,7 +4,7 @@
 
 ## 1. 当前状态
 
-阶段：**P0 和本轮 P1 均已验收及实现。**
+阶段：**P0 与 P1 已验收，安全清理和发布候选版已完成，GitHub 发布待确认。**
 
 Stage 6d 的回归为 50 项非 Live、5 项 Live 全部通过，离线覆盖率 76%，Ruff 通过。最终交付验收的独立结果见下文。
 
@@ -71,7 +71,7 @@ Windows 中文路径下，普通 editable `.pth` 未能加载项目包。Stage 0
 | O-005 | GitHub bundled spec 的导入耗时/内存/Tool 数 | 已验证固定版本的筛选导入与真实调用；全量性能基准未执行 | Stage 5 |
 | O-006 | Open-Meteo query 数组实际序列化与规范一致性 | Live 查询双变量与 HTTP 400 均已实测 | Stage 5 |
 | O-007 | Swagger 2.0 基础转换支持范围 | JSON 夹具通过，unsupported 明示 | Stage 6b |
-| O-008 | 项目自身许可证 | 权利人选择并添加 LICENSE，第三方归属已记录 | 发布前 |
+| O-008 | 项目自身许可证 | 已采用 MIT。Wheel 包含 `LICENSE` 和 `NOTICE.md` | 已关闭 |
 
 ## 6. 当前安全边界
 
@@ -93,6 +93,7 @@ Windows 中文路径下，普通 editable `.pth` 未能加载项目包。Stage 0
 | Stage 6c：原生 MCP | 通过 | stdio 和 Streamable HTTP 各 1 项，非 Live 48 passed | `dbf9d2a` |
 | Stage 6d：完整评测入口 | 通过 | 最终非 Live 50 passed，Live 5 passed；另执行回放 2 条和新增 Live 1 条 | `stage-6d: add dataset evaluation and replay` |
 | 最终交付验收 | 本地交付 | 真实浏览器 GitHub 两步均为 200。非 Live 55 passed，离线覆盖率 74%。冻结 Live 完成 29/30 | `9431f37` 冻结评测，后续 `release: finalize acceptance and portfolio docs` |
+| 安全清理与发布准备 | 本地交付 | 非 Live 57 passed，覆盖率 75%，Edge Markdown、依赖锁和 Wheel 检查通过 | `release: sanitize workbench markdown and prepare MIT release` |
 
 ## 8. 真实性声明
 
@@ -101,6 +102,6 @@ Windows 中文路径下，普通 editable `.pth` 未能加载项目包。Stage 0
 - 本轮最终 CLI Live 报告为 `data/evaluations/suite-20261211T035926592201Z-edc4e3b2.md`，对应运行 `aaaa9a55-0805-4a60-a560-ebe744478277`。单案例小样本仅用于验收。
 - 设计文档的性能预算与 [正式实测结果](RELEASE_EVALUATION.md) 单独记录。正式 Live 工具 51/51、参数 148/148，平均 7.88 秒、P95 10.98 秒。唯一失败 `cross-berlin` 的上游超时留在分母和原始轨迹。
 - 非 Live 回归为单元 36/36、集成 19/19。独立 Mock 评测完成 1/1。Live 冒烟首轮 4/5，`model_error` 的用例独立复测 1/1 通过。
-- 可达 Git 历史未命中当前密钥。本地对象库留有未引用的旧 `.env` 内容，交付范围限 Git 提交，见最终审计。
+- 精确删除未引用的旧 `.env` blob 和引用它的不可达树，保留其余 Git 对象和正常提交历史。复扫和两张截图的离线 OCR 检查未命中凭据。
 - [最终审计](FINAL_AUDIT.md) 记录浏览器截图、动态注册证据、安全修正与剩余边界。[面试手册](INTERVIEW.md) 和 [简历描述](RESUME.md) 使用实际实现与实测数据。
 - 调研用临时克隆已清理。

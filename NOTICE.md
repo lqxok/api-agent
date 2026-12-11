@@ -12,7 +12,9 @@
 | [Pydantic、Pydantic Settings](https://github.com/pydantic) | 2.14.4、2.16.4 | MIT | 配置和数据模型 |
 | [PyYAML](https://github.com/yaml/pyyaml) | 6.0.4 | MIT | 读取受限 YAML |
 | [Starlette](https://github.com/encode/starlette)、[Uvicorn](https://github.com/Kludex/uvicorn) | 1.10.0、0.56.0 | BSD-3-Clause | 本地 Web 工作台 |
+| [markdown-it-py](https://pypi.org/project/markdown-it-py/4.3.0/) | 4.3.0 | MIT，随包附原版 markdown-it 的许可 | 解析工作台回答的 Markdown |
+| [nh3](https://github.com/messense/nh3) | 0.3.8 | MIT | 清理工作台回答的 HTML |
 
 GitHub 官方 REST 描述和 Open-Meteo 官方预报描述在运行时按固定提交下载，来源见 [示例配置](configs/sources.example.yaml)。[GitHub 演示规范](configs/github-video-demo.yaml) 与 [地理编码规范](configs/open-meteo-geocoding.yaml) 是基于公开 API 文档编写的最小契约。工作台截图中的 GitHub 值属于公开查询的实测示例。RestGPT 仅作为设计调研参考。Playwright 仅用于隔离浏览器验收，未进入项目运行时锁文件。
 
-项目自身的发行许可证尚未由权利人选择。本归属清单仅说明第三方来源。有关公开展示和开源授权的区别，参见 [GitHub 仓库许可说明](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)。
+项目代码采用 [MIT 许可证](LICENSE)。第三方组件保留其原有许可证。

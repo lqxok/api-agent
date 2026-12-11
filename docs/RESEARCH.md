@@ -1,5 +1,9 @@
 # API-Agent 开源项目调研报告
 
+## 发布候选版的 Markdown 依赖
+
+工作台沿用锁中已有的 `markdown-it-py==4.3.0` 并将其声明为直接依赖。解析禁用原始 HTML，表格使用解析器自带的规则。新增 `nh3==0.3.8` 对生成的 HTML 再做标签、属性及 URL 白名单清理。两者为 MIT，并已在 Windows x64、Python 3.11 的冻结环境中和 Edge 工作台通过回归。[解析器安全指南](https://markdown-it-py.readthedocs.io/en/latest/security.html) · [nh3 API 文档](https://nh3.readthedocs.io/en/latest/)
+
 ## 1. 调研范围与方法
 
 调研快照日期：**2026-12-11（Asia/Shanghai）**。

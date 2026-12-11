@@ -15,6 +15,7 @@ from starlette.staticfiles import StaticFiles
 
 from api_agent.adapters.deepseek import deepseek_model
 from api_agent.agent.graph import Agent, ToolModel
+from api_agent.api.markdown import render_answer
 from api_agent.config import Settings
 from api_agent.execution.errors import AgentError
 from api_agent.execution.executor import Executor
@@ -127,7 +128,9 @@ def make_app(
         async with run_slot:
             agent = Agent(registry, executor, model or deepseek_model(settings), trace=trace)
             result = await agent.run(task, source_ids=set(selected) if selected else None)
-        return JSONResponse(redact(asdict(result), secrets=secrets))
+        payload = redact(asdict(result), secrets=secrets)
+        payload["answer_html"] = await asyncio.to_thread(render_answer, payload["answer"])
+        return JSONResponse(payload, headers={"Cache-Control": "no-store"})
 
     async def events(request: Request) -> Response:
         try:

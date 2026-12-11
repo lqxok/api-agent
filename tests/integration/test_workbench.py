@@ -26,12 +26,13 @@ async def test_workbench_import_run_and_trace(tmp_path, two_service_chain):
         async def ainvoke(self, messages):
             if isinstance(messages[-1], ToolMessage):
                 assert json.loads(messages[-1].content)["lookup_id"] == lookup_id
-                return AIMessage(content="Found the ID.")
+                return AIMessage(content="Found the **ID**.\n\n`synthetic-workbench-credential`")
             return AIMessage(content="", tool_calls=[{"id": "first", "name": "new_get_current_id", "args": {}}])
 
     app = make_app(
         registry, executor.policy, trace_dir=tmp_path,
-        settings=Settings(_env_file=None), model=Model(), executor=executor,
+        settings=Settings(_env_file=None, deepseek_api_key="synthetic-workbench-credential"),
+        model=Model(), executor=executor,
     )
     origin = "http://127.0.0.1:8765"
     async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url=origin) as browser:
@@ -46,9 +47,14 @@ async def test_workbench_import_run_and_trace(tmp_path, two_service_chain):
         imported = await browser.post("/api/sources/import", json=upload, headers={"Origin": origin})
         assert imported.status_code == 200 and imported.json()["changed"]
         assert "new_get_current_id" in {entry["name"] for entry in (await browser.get("/api/tools")).json()}
-        result = (await browser.post("/api/runs", json={"task": "Find the ID.", "sources": ["new"]})).json()
+        run_response = await browser.post("/api/runs", json={"task": "Find the ID.", "sources": ["new"]})
+        result = run_response.json()
         assert result["termination"] == "completed"
-        assert result["answer"] == "Found the ID."
+        assert result["answer"].startswith("Found the **ID**.")
+        assert "<strong>ID</strong>" in result["answer_html"]
+        assert "<code>" in result["answer_html"]
+        assert "synthetic-workbench-credential" not in run_response.text
+        assert run_response.headers["Cache-Control"] == "no-store"
         response = await browser.get(f"/api/runs/{result['run_id']}/trace")
         assert response.status_code == 200
         assert response.json()[-1]["termination"] == "completed"

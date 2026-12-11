@@ -69,7 +69,13 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflo
 .trace summary { display: list-item; }
 .section-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .section-head span { font: .78rem Consolas, monospace; }
-.answer { border-left: 3px solid #9de8c5; padding: 10px 13px; white-space: pre-wrap; background: #101923; }
+.answer { border-left: 3px solid #9de8c5; padding: 10px 13px; overflow: auto; overflow-wrap: anywhere; background: #101923; }
+.answer > :first-child { margin-top: 0; }
+.answer > :last-child { margin-bottom: 0; }
+.answer a { color: #9de8c5; }
+.answer table { border-collapse: collapse; }
+.answer th, .answer td { padding: 5px 8px; border: 1px solid #354453; text-align: left; }
+.answer pre { white-space: pre; overflow: auto; }
 .feedback { font-size: .9rem; line-height: 1.45; }
 .feedback:empty { display: none; }
 @media (max-width: 740px) {

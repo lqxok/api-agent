@@ -2,7 +2,7 @@
 
 把 OpenAPI、Swagger 2.0 和原生 MCP 接入同一工具目录。用真实 DeepSeek Function Calling 编排跨服务任务，在本地工作台查看参数、结果和逐步轨迹。
 
-![真实 Edge 工作台中的 GitHub 搜索、详情查询和调用轨迹](docs/images/workbench-run.png)
+![首次 Live 验收的 Edge 工作台截图，展示 GitHub 搜索、详情查询和调用轨迹](docs/images/workbench-run.png)
 
 [导入与 Schema 截图](docs/images/workbench-schema.png) · [源码面试手册](docs/INTERVIEW.md) · [最终审计](docs/FINAL_AUDIT.md) · [简历描述](docs/RESUME.md)
 
@@ -34,6 +34,7 @@ flowchart LR
 - 模型 Schema 与完整执行 Schema 分离。FastMCP 根据规范映射 Path、Query、Header 和 Body。
 - DeepSeek 原生工具调用、跨工具数据传递、有界循环、一次默认纠错及异常终止。
 - CLI 和工作台展示导入、Schema、任务执行与脱敏轨迹。评测支持 Live 和历史回放。
+- 工作台支持 Markdown 标题、列表、表格、代码和链接。回答经服务端脱敏和 HTML 白名单清理，工具详情与轨迹保留为纯文本。
 
 ## 运行与现场演示
 
@@ -49,9 +50,9 @@ uv run --frozen api-agent --config configs/sources.example.yaml serve
 
 上传 [GitHub 公共端点示例规范](configs/github-video-demo.yaml)，来源 ID 填 `demo_video`，展开 `demo_video_search_projects` 查看 Schema。仅勾选该来源，提交以下任务。
 
-> 用 GitHub 搜索 `topic:video-generation license:mit`，按 stars 降序获取一项，再用首项返回的 owner 和 repo 查询详情。以普通文本列出完整仓库名、stars、SPDX 许可证和链接。
+> 用 GitHub 搜索 `topic:video-generation license:mit`，按 stars 降序获取一项，再用首项返回的 owner 和 repo 查询详情。用 Markdown 表格展示完整仓库名、stars、SPDX 许可证和链接。
 
-浏览器实测依次调用 `GET /search/repositories` 与 `GET /repos/{owner}/{repo}`，两次返回 HTTP 200。第二次使用首条响应里的 `HBAI-Ltd/Toonflow-app`。仓库排序随 GitHub 数据变化。规范依据 [GitHub 搜索接口](https://docs.github.com/en/rest/search/search#search-repositories) 和 [仓库详情接口](https://docs.github.com/en/rest/repos/repos#get-a-repository)。
+最初的 Live 截图记录了 `GET /search/repositories` 与 `GET /repos/{owner}/{repo}` 两次 HTTP 200。第二次使用首条响应里的 `HBAI-Ltd/Toonflow-app`。仓库排序随 GitHub 数据变化，发布候选版的 Markdown 展示已另行通过浏览器回归。规范依据 [GitHub 搜索接口](https://docs.github.com/en/rest/search/search#search-repositories) 和 [仓库详情接口](https://docs.github.com/en/rest/repos/repos#get-a-repository)。
 
 ```powershell
 uv run --frozen api-agent --config configs/sources.example.yaml catalog
@@ -87,12 +88,16 @@ Live 使用真实模型和公共服务。JSONL 轨迹、失败记录及逐条报
 | LangChain、DeepSeek | MCP 适配器、Chat Completions、原生 Function Calling | 双层 Schema、动态工具绑定、校验与结果回传规则 |
 | LangGraph | 状态图编译和运行 | 显式路由、调用预算、纠错上限和终止原因 |
 | Starlette、Uvicorn | 本地 ASGI 服务 | 工作台、脱敏 JSONL 轨迹、数据集与评测报告 |
+| markdown-it-py、nh3 | Markdown 解析、HTML 清理 | 回答脱敏顺序、标签与链接白名单、工作台展示及回归测试 |
 | RestGPT | 设计调研参考 | 本项目拥有独立的实现与依赖锁 |
 
 ## 当前限制
 
 - 面向本机单用户和受信配置。公网 REST 工具限只读。DNS 预检与实际连接之间仍有重新解析窗口。
 - Swagger 2.0 兼容范围为基础 JSON 子集。复杂认证、formData、文件上传、多租户和分布式状态属于范围外。
-- 工作台以纯文本显示模型回答。原生 stdio 由受信本地配置启动，拥有本机用户权限。
+- 回答中只允许安全的 Markdown 标签和 HTTP/HTTPS 链接，外部图片、相对链接和原始 HTML 不会作为活动内容加载。原生 stdio 由受信本地配置启动，拥有本机用户权限。
 - 公开服务可能限流、响应变化或临时不可用。本批数据用于项目验收，不能代表通用 Agent 能力。
-- 第三方归属见 [NOTICE.md](NOTICE.md)。项目自身的开源许可证待权利人选择。
+
+## 许可证
+
+项目代码采用 [MIT](LICENSE)。依赖沿用各自的许可证和版权声明，见 [NOTICE.md](NOTICE.md)。

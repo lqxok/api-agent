@@ -11,7 +11,7 @@
 - Model client：`langchain-openai` 1.8.8 `ChatOpenAI`，指向 DeepSeek OpenAI-compatible URL；
 - Validation/config：Pydantic v2、JSON Schema；
 - Trace：append-only JSONL；
-- API/UI（P1）：复用 FastMCP 已锁定的 Starlette 与 Uvicorn，页面使用 HTML/CSS/原生 JS。静态资产随 Python 包打包；
+- API/UI（P1）：复用 FastMCP 已锁定的 Starlette 与 Uvicorn，页面使用 HTML/CSS/原生 JS。回答经脱敏后，由 markdown-it-py 解析并经 nh3 白名单清理。静态资产随 Python 包打包；
 - Test：pytest、pytest-asyncio、HTTP mock/本地 ASGI 服务。
 
 采用单进程、单 Agent、无数据库架构。OpenAPI Provider 和 MCP client 优先 in-process 使用，避免为了协议形式增加独立服务进程。
